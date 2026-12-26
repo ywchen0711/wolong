@@ -1,0 +1,20 @@
+import { createRequire } from 'module';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
+const root = 'C:/pixellab/wolong';
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+const page = await b.newPage(); await page.setViewport({ width: 1280, height: 760 });
+page.on('pageerror', e => console.log('ERR', e.message)); page.on('console', m => console.log('LOG', m.text()));
+await page.setRequestInterception(true);
+page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname));
+  r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+await page.goto('http://local.test/index.html?fast', { waitUntil: 'load' });
+await wait(2000);
+await page.keyboard.press('z'); await wait(3000);
+for (let i=0;i<20;i++){ await page.keyboard.press('z'); await wait(100); }
+console.log(await page.evaluate(() => JSON.stringify({ busy: WL.ui.busy(), lock: WL.field.lock, s: WL.field.scripted, pos: [WL.G.x, WL.G.y], flags: WL.G.flags })));
+await page.evaluate(() => WL.field.teleport(12, 14, 0));
+await page.keyboard.down('ArrowDown'); await wait(500); await page.keyboard.up('ArrowDown'); await wait(500);
+console.log(await page.evaluate(() => JSON.stringify({ busy: WL.ui.busy(), lock: WL.field.lock, pos: [WL.G.x, WL.G.y], p: WL.field.pos, flags: WL.G.flags, blk: WL.field.blocked(12,15,12,14,'player') })));
+await b.close();

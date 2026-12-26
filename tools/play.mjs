@@ -1,0 +1,76 @@
+// 整章自動通關測試（自動指揮 + 快速對話）：node tools/play.mjs [截圖資料夾] [練功場數倍率]
+import { createRequire } from 'module';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
+const root = 'C:/pixellab/wolong'; const shots = process.argv[2]; const grindK = +(process.argv[3] || 1);
+if (shots) fs.mkdirSync(shots, { recursive: true });
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
+const page = await b.newPage(); await page.setViewport({ width: 1280, height: 760 });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+await page.setRequestInterception(true);
+page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname));
+  r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const ev = (f, ...a) => page.evaluate(f, ...a);
+const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
+// 自動按確定（對話、選單第一項）
+let pump = true;
+(async () => { while (pump) { try { await page.keyboard.press('z'); } catch (e) {} await wait(70); } })();
+const until = async (fn, ms = 90000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await ev(fn)) return true; await wait(150); } return false; };
+const idle = () => until(() => WL.mode === WL.field && !WL.ui.busy() && WL.field.lock === 0 && !WL.field.scripted);
+const step = async (dir) => { pump = false; await wait(150); await page.keyboard.down(dir); await wait(260); await page.keyboard.up(dir); pump = true; runPump(); };
+function runPump() { (async () => { while (pump) { try { await page.keyboard.press('z'); } catch (e) {} await wait(70); } })(); }
+const lv = () => ev(() => WL.G.party.map(id => id + ':' + WL.G.mem[id].lvl).join(' '));
+const grind = async (table, lvl, terrain, n) => {
+  n = Math.round(n * grindK);
+  for (let i = 0; i < n; i++) {
+    await ev((table, lvl, terrain) => { const t = WL.data.ENCOUNTERS[table]; WL.G.healAll(); WL.battle.run(t[(Math.random() * t.length) | 0], { lvl, terrain }); }, table, lvl, terrain);
+    await idle();
+  }
+};
+await page.goto('http://local.test/index.html?fast', { waitUntil: 'load' });
+await wait(1500);
+await ev(() => { WL.battle.autoplay = true; });
+ok(await idle(), 'start in 隆中');
+await ev(() => WL.field.teleport(12, 14, 0)); await step('ArrowDown');
+ok(await until(() => WL.G.flags.lz_done) && await idle(), '隆中 done ' + await lv());
+await grind('longzhong', 1, 'grass', 3); await grind('north', 2, 'forest', 5);
+console.log('  after grind', await lv());
+await ev(() => { WL.ui.closeAll(); return WL.field.enter('xinye', 17, 10, 3, { quiet: true }); }); await idle();
+await ev(() => WL.field.teleport(16, 6, 3)); await step('ArrowUp');
+ok(await until(() => WL.G.flags.xy_meet) && await idle(), '新野 meeting, party ' + await ev(() => WL.G.party.join(',')));
+await shot('p1-xinye');
+await grind('bowang', 3, 'valley', 6);
+console.log('  after grind', await lv());
+await ev(() => WL.field.enter('bowang', 10, 11, 2, { quiet: true })); await idle();
+await step('ArrowRight'); await step('ArrowRight'); await step('ArrowRight');
+ok(await until(() => WL.G.flags.bw_trap) && await idle(), '博望 vanguard');
+await ev(() => WL.field.teleport(26, 11, 2)); await step('ArrowRight');
+ok(await until(() => WL.G.flags.bowang_done, 180000), '博望 fire boss ' + await lv());
+await until(() => WL.G.map === 'xinye'); await idle();
+await step('ArrowUp');
+ok(await until(() => WL.G.flags.xy_fire, 180000) && await idle(), '火燒新野 ' + await lv());
+await grind('south', 5, 'road', 6);
+console.log('  after grind', await lv());
+await ev(() => WL.field.teleport(22, 21, 3)); await step('ArrowUp');
+ok(await until(() => WL.G.flags.xiang_seen) && await idle(), '襄陽');
+await ev(() => WL.field.enter('changban', 2, 13, 2, { quiet: true })); await idle();
+await step('ArrowRight');
+ok(await until(() => WL.G.flags.cb_solo) && await idle(), '長坂 solo start');
+await shot('p2-changban');
+await ev(() => WL.field.teleport(6, 17, 0)); await step('ArrowDown');
+await idle();
+ok(await ev(() => WL.G.flags.cb_gan), '甘夫人');
+await ev(() => WL.field.teleport(11, 22, 1)); await step('ArrowLeft'); await idle();
+ok(await until(() => WL.G.flags.cb_found) && await idle(), '阿斗 + 張郃');
+await ev(() => WL.field.teleport(33, 12, 2)); await step('ArrowRight');
+ok(await until(() => WL.G.flags.cb_done, 180000) && await idle(), '長坂橋 ' + await lv());
+await ev(() => WL.field.teleport(44, 31, 0)); await step('ArrowDown');
+ok(await until(() => WL.G.flags.jx_end, 120000), 'ending');
+await idle(); await shot('p3-end');
+console.log(await ev(() => JSON.stringify(WL.battle.log.filter(l => /yujin|xiahoudun|caoren|zhanghe|caochun|banditboss|captain,scout/.test(l.foes)), null, 0)));
+console.log('losses', await ev(() => WL.battle.losses || 0));
+pump = false;
+ok(errs.length === 0, 'no errors ' + errs.slice(0, 5).join(' | '));
+await b.close();
