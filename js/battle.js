@@ -172,6 +172,7 @@
     await C.fadeIn(.4);
     if (opt.intro) for (const l of opt.intro) await U.say(l[0], l[1], l[2]);
     else await msg(enemyIds.length > 1 ? '敵軍出現！' : D.ENEMIES[enemyIds[0]].name + ' 出現！');
+    if (!opt.intro && !opt.story && WL.sage) { try { await WL.sage.battleStart(enemyIds, pIds); } catch (e) { /* 台詞出錯不影響戰鬥 */ } }
 
     const party = () => units.filter(u => u.side === 'p'), foes = () => units.filter(u => u.side === 'e');
     const alive = arr => arr.filter(u => u.troops > 0);
@@ -297,6 +298,7 @@
     G.gold += gold;
     WL.sfx.music(null); WL.sfx.win();
     const ids = units.filter(u => u.side === 'p' && u.troops > 0).map(u => u.id);
+    if (!opt.story && WL.sage) { try { await WL.sage.battleWin(ids); } catch (e) { /* 略過 */ } }
     await U.say(null, `勝利！　每位武將獲得經驗 ${exp}，軍資 ${gold} 金。`, null, { narr: 1 });
     const ups = G.gainExp(ids, exp);
     for (const up of ups) {

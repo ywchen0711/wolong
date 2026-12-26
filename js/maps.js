@@ -168,10 +168,12 @@
     g.line([[27, 18], [23, 21], [20, 25], [18, 27]], ':');
     g.line([[19, 29], [26, 31], [34, 31], [40, 31], [44, 32]], ':');
     g.fill(26, 16, 27, 17, '=');
-    g.fill(40, 30, 41, 31, '=');
+    g.fill(40, 30, 42, 31, '=');   // 河在這裡寬三格，橋也要三格
     // 城池周圍清出空地
     for (const [x, y] of [[10, 8], [24, 6], [36, 4], [26, 14], [22, 20], [18, 28], [44, 32]]) g.fill(x - 1, y - 1, x + 1, y + 1, ':');
     g.fill(34, 3, 38, 6, '.').set(36, 4, ':').set(36, 5, ':');
+    // 道路與城池空地一律壓平：山是先畫的，不然道路會卡在山腰的高台上（隆中草廬就在西山腳）
+    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (g.r[y][x] === ':' || g.r[y][x] === '=') g.hr[y][x] = '0';
     M.world = Object.assign(g.done(), {
       id: 'world', name: '荊州', music: 'world', actorScale: .62, camH: 9.5, camD: 11.5, fov: 34, outer: 'grass2', noFollow: true, speed: 1.15,
       light: { sky: '#a4b6bc', fog: '#b0bcb8', fogNear: 26, fogFar: 54, sun: '#ffe4bc', amb: .64, parts: 'leaves', warm: 1.05 },
@@ -180,7 +182,7 @@
         { t: 'hut', x: 10, y: 8, walk: 1 }, { t: 'castle', x: 24, y: 6, walk: 1, roof: 'blue' }, { t: 'fort', x: 36, y: 4, walk: 1 },
         { t: 'castle', x: 26, y: 14, walk: 1 }, { t: 'castle', x: 22, y: 20, walk: 1, roof: 'red' }, { t: 'village', x: 18, y: 28, walk: 1 }, { t: 'castle', x: 44, y: 32, walk: 1, roof: 'red' },
       ],
-      blockAt: (x, y) => (x >= 26 && x <= 27 && y >= 16 && y <= 17 && !flag('xy_fire')) || (x >= 40 && x <= 41 && y >= 30 && y <= 31 && !flag('cb_done')),
+      blockAt: (x, y) => (x >= 26 && x <= 27 && y >= 16 && y <= 17 && !flag('xy_fire')) || (x >= 40 && x <= 42 && y >= 30 && y <= 31 && !flag('cb_done')),
       enc: (x, y) => {
         if (y < 16) return x > 29 && y < 11 ? { table: 'bowang', rate: .07, lvl: 3, terrain: 'valley' } : { table: 'north', rate: .06, lvl: 2, terrain: (x < 20 ? 'forest' : 'grass') };
         if (x < 24 && y > 24) return { table: 'changban', rate: .07, lvl: 6, terrain: 'field' };

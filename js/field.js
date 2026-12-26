@@ -291,7 +291,7 @@
       for (;;) {
         hudParty();
         const k = await U.list([
-          { label: '武將', right: '' }, { label: '策略' }, { label: '道具' }, { label: '裝備' }, { label: '陣形', right: D.FORMS[G.form].name }, { label: '出陣順序' }, { label: '存檔' }, { label: '設定' },
+          { label: '武將', right: '' }, { label: '策略' }, { label: '道具' }, { label: '裝備' }, { label: '陣形', right: D.FORMS[G.form].name }, { label: '出陣順序' }, { label: '軍議', sub: '和同伴商量目前的局勢' }, { label: '存檔' }, { label: '設定' },
         ], { title: `金 ${G.gold}　策略點 ${G.tp}/${G.tpMax()}`, cls: 'mainmenu', start });
         if (k < 0) break;
         start = k;
@@ -301,8 +301,9 @@
         else if (k === 3) await F.menuEquip();
         else if (k === 4) await F.menuForm();
         else if (k === 5) await F.menuOrder();
-        else if (k === 6) await F.menuSave();
-        else if (k === 7) await F.menuOptions();
+        else if (k === 6) { const id = await pickHero('找誰商量？'); if (id && WL.sage) await WL.sage.council(id); }
+        else if (k === 7) await F.menuSave();
+        else if (k === 8) await F.menuOptions();
       }
     } finally { U.hud(''); F.lock--; }
   };
@@ -388,7 +389,11 @@
     if (k < 0) return; G.save(k + 1); WL.sfx.ok(); U.toast('已存檔');
   };
   F.menuOptions = async function () {
-    const k = await U.list([{ label: '音樂與音效', right: WL.sfx.muted ? '關' : '開' }, { label: '景深效果', right: C.post.maxBlur > 0 ? '開' : '關' }, { label: '回標題畫面' }], { title: '設定' });
+    const LL = WL.llm, mi = LL ? LL.MODELS.findIndex(m => m.id === LL.model()) : -1;
+    const k = await U.list([{ label: '音樂與音效', right: WL.sfx.muted ? '關' : '開' }, { label: '景深效果', right: C.post.maxBlur > 0 ? '開' : '關' }, { label: '回標題畫面' },
+      { label: 'AI 台詞（WebLLM）', right: LL && LL.wanted() ? '開' : '關', sub: LL ? LL.status() : '' }, { label: 'AI 模型', right: mi >= 0 ? LL.MODELS[mi].name.split('（')[0] : '', sub: mi >= 0 ? LL.MODELS[mi].name : '' }], { title: '設定' });
+    if (k === 3 && LL) { LL.enable(!LL.wanted()); if (LL.wanted()) await U.narr('開始下載並載入模型（第一次約需數分鐘，之後瀏覽器會快取）。\n載入完成前會先使用內建的演義台詞。'); }
+    if (k === 4 && LL) { const j = await U.list(LL.MODELS.map(m => ({ label: m.name })), { title: 'AI 模型' }); if (j >= 0) LL.enable(LL.wanted(), LL.MODELS[j].id); }
     if (k === 0) WL.sfx.toggle();
     if (k === 1) { F.map.dofBlur = (F.map.dofBlur === 0 ? 6 : 0); }
     if (k === 2) { const y = await U.choose('', '回到標題畫面？未存的進度會遺失。', ['回標題', '取消']); if (y === 0) { U.closeAll(); location.reload(); } }
