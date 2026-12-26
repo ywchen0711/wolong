@@ -8,7 +8,7 @@
 
 ## 遊玩
 
-直接用瀏覽器開 `index.html` 就能玩（不需要伺服器）。
+線上玩：https://ywchen0711.github.io/wolong/ ，或直接用瀏覽器開 `index.html`（不需要伺服器）。
 
 | 按鍵 | 功能 |
 |---|---|
