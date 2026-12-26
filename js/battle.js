@@ -179,6 +179,7 @@
     let round = 0, result = null;
     while (!result) {
       round++;
+      if (WL.tales) WL.tales.inBattle(round, pIds);
       // ── 下令 ──
       const acts = [];
       let cmd = B.autoplay ? 3 : await U.list([{ label: '作戰', sub: '逐一對武將下令' }, { label: '總攻', sub: '全員攻擊最弱的敵人' }, { label: '撤退', sub: opt.story ? '劇情戰不能撤退' : '嘗試脫離戰場', disabled: !!opt.story }, { label: '自動', sub: '交給軍師的副官代為指揮（會使用策略與道具）' }], { cls: 'bcmd', info: 1, noCancel: true });
@@ -299,6 +300,7 @@
     WL.sfx.music(null); WL.sfx.win();
     const ids = units.filter(u => u.side === 'p' && u.troops > 0).map(u => u.id);
     if (!opt.story && WL.sage) { try { await WL.sage.battleWin(ids); } catch (e) { /* 略過 */ } }
+    if (WL.tales) { try { await WL.tales.afterBattle(ids); } catch (e) { /* 略過 */ } }
     await U.say(null, `勝利！　每位武將獲得經驗 ${exp}，軍資 ${gold} 金。`, null, { narr: 1 });
     const ups = G.gainExp(ids, exp);
     for (const up of ups) {

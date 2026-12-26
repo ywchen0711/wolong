@@ -134,7 +134,7 @@
       out.push({ ids: ps, n: ps.length * 5, group: 1, prompt: `寫「軍議」對話：為每位武將（${ps.map(name).join('、')}）各寫 2 段，每段由該武將開頭，2 到 3 行，可以有其他同伴接話。內容談目前處境、提醒下一步，或與劇情無關的閒談。段與段之間用一行「---」分隔。`, storeG: g => put(K('council', idOf(g[0].who) || g[0].who), g) });
     const roles = [...new Set((WL.field.map && WL.field.map.npcs || []).map(n => ROLE[n.id]).filter(Boolean))].filter(r => has(K('chat', r)) < 3);
     if (roles.length)
-      out.push({ ids: [], names: roles, n: roles.length * 3, prompt: `孔明在${(WL.field.map || {}).name}遇到的百姓：${roles.join('、')}。為每位各寫 3 句閒談，講時局、農事、天氣、家常或對孔明一行人的看法。格式「身分：台詞」。${MIX}`, store: l => put(K('chat', l.who), l.text) });
+      out.push({ ids: [], names: roles, n: roles.length * 3, prompt: `孔明在${(WL.field.map || {}).name}遇到的百姓：${roles.join('、')}。為每位各寫 3 句閒談，講時局、農事、天氣、家常或對孔明一行人的看法，其中可以有一兩句用鄉野口吻轉述下面這些三國舊事（不可改變事實）：${WL.tales ? WL.tales.material(3).join('／') : ''}。格式「身分：台詞」。${MIX}`, store: l => put(K('chat', l.who), l.text) });
     return out.map(j => Object.assign(j, { key: m + ':' + S.stage() }));
   }
   let running = false, want = false;
@@ -192,7 +192,8 @@
   // ── 村民閒談：寫好的台詞說完後，從預備的閒談多說一句 ──
   S.chat = async function (n) {
     const role = ROLE[n.def.id]; if (!role) return;
-    const t = S.take(K('chat', role));
+    let t = Math.random() < .55 ? S.take(K('chat', role)) : null;
+    if (!t && WL.tales && Math.random() < .5) t = WL.tales.villager();   // 轉述三國故事
     if (t) await U.say(n.def.name || '', t, n.def.portrait === false ? null : (n.def.look || D.LOOK[n.def.id]));
   };
 

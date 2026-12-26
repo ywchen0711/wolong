@@ -291,7 +291,7 @@
       for (;;) {
         hudParty();
         const k = await U.list([
-          { label: '武將', right: '' }, { label: '策略' }, { label: '道具' }, { label: '裝備' }, { label: '陣形', right: D.FORMS[G.form].name }, { label: '出陣順序' }, { label: '軍議', sub: '和同伴商量目前的局勢' }, { label: '存檔' }, { label: '設定' },
+          { label: '武將', right: '' }, { label: '策略' }, { label: '道具' }, { label: '裝備' }, { label: '陣形', right: D.FORMS[G.form].name }, { label: '出陣順序' }, { label: '軍議', sub: '和同伴商量目前的局勢' }, { label: '軼聞錄', right: WL.tales ? WL.tales.count() + '/' + WL.tales.LIST.length : '', sub: '看過的三國故事與名句' }, { label: '存檔' }, { label: '設定' },
         ], { title: `金 ${G.gold}　策略點 ${G.tp}/${G.tpMax()}`, cls: 'mainmenu', start });
         if (k < 0) break;
         start = k;
@@ -302,8 +302,9 @@
         else if (k === 4) await F.menuForm();
         else if (k === 5) await F.menuOrder();
         else if (k === 6) { const id = await pickHero('找誰商量？'); if (id && WL.sage) await WL.sage.council(id); }
-        else if (k === 7) await F.menuSave();
-        else if (k === 8) await F.menuOptions();
+        else if (k === 7) { if (WL.tales) await WL.tales.book(); }
+        else if (k === 8) await F.menuSave();
+        else if (k === 9) await F.menuOptions();
       }
     } finally { U.hud(''); F.lock--; }
   };

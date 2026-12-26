@@ -58,9 +58,25 @@ ok(bs.some(t => t.includes('預備開戰')), 'battle uses prefetched line: ' + b
 await ev(() => { window._say = []; window._c = WL.sage.council('zhangfei'); });
 await until(() => !WL.ui.busy() && window._say.length, 10000);
 ok(await ev(() => window._say.some(t => t.includes('預備軍議甲'))), 'council uses prefetched group: ' + await ev(() => window._say.join(' / ')));
-await ev(() => { window._say = []; window._t = WL.field.talk(WL.field.npc('farmer')); });
+await ev(() => { window._say = []; const r0 = Math.random; Math.random = () => 0.1; window._t = WL.field.talk(WL.field.npc('farmer')).finally(() => { Math.random = r0; }); });
 await until(() => window._say.length >= 3 && !WL.ui.busy(), 15000);
 ok(await ev(() => window._say.some(t => t.includes('預備閒談甲'))), 'villager uses prefetched line');
 ok(await ev(() => typeof WL.sage.take('nope') === 'object'), 'take() is synchronous; background refills: ' + (await ev(() => window._calls) - c0));
+// 三國軼聞
+await ev(() => { window._say = []; window._ban = []; const b0 = WL.tales.banner; WL.tales.banner = function (t) { window._ban.push(t); return b0.apply(this, arguments); }; window._b = WL.battle.run(['bandit', 'bandit', 'bandit'], { terrain: 'field', lvl: 1 }); });
+await until(() => WL.mode !== WL.field, 10000, null);
+await until(() => WL.mode === WL.field && !WL.ui.busy(), 60000);
+const ban = await ev(() => window._ban);
+ok(ban.length === 0 || /〔.+〕/.test(ban[0]), 'battle banner: ' + (ban[0] || '(battle ended in round 1)'));
+await ev(() => { window._say = []; const r = Math.random; Math.random = () => 0.1; window._a = WL.tales.afterBattle(['guanyu']).finally(() => { Math.random = r; }); });
+await until(() => !WL.ui.busy() && window._say.length, 8000);
+ok(await ev(() => window._say.some(t => t.startsWith('三國軼聞：') && t.includes('——'))), 'after-battle tale: ' + (await ev(() => window._say[0] || '')).slice(0, 90));
+await ev(() => WL.tales.inBattle(2, ['zhuge'])); await wait(700);
+ok(await ev(() => document.getElementById('talebanner').className === 'on' && document.getElementById('talebanner').textContent.length > 10), 'banner shown: ' + (await ev(() => document.getElementById('talebanner').textContent)).slice(0, 80));
+await shot('banner');
+const vt = await ev(() => { const out = []; for (let k = 0; k < 30; k++) out.push(WL.tales.villager()); return out; });
+const fut = await ev(() => WL.tales.LIST.filter(t => t[1] === 'f').map(t => t[4]));
+ok(vt.every(t => t && !fut.some(f => t.endsWith(f))), 'villager tales never tell the future: ' + vt[0].slice(0, 60));
+ok(await ev(() => WL.tales.count()) > 10, 'tale book collected ' + await ev(() => WL.tales.count() + '/' + WL.tales.LIST.length));
 ok(errs.length === 0, 'no errors ' + errs.slice(0, 5).join(' | '));
 await b.close();

@@ -70,3 +70,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .logo .t2 { font-size: 24px; letter-spacing: 10px; color: #b8ac90; margin-top: 6px; }
 .lobby { position: fixed; left: 10px; bottom: 6px; font-size: 12px; color: rgba(228,220,200,.5); text-decoration: none; z-index: 5; }
 .lobby:hover { color: #e0cc98; }
+
+/* 戰鬥中的名句橫幅 */
+#talebanner { position: fixed; top: 14px; left: 50%; transform: translate(-50%, -8px); max-width: 760px; padding: 8px 16px; background: rgba(24,20,14,.82); border: 1px solid #6e5c3c; border-radius: 4px; color: #e4d8bc; font-size: 15px; line-height: 1.5; opacity: 0; transition: opacity .5s, transform .5s; pointer-events: none; z-index: 40; }
+#talebanner.on { opacity: 1; transform: translate(-50%, 0); }
