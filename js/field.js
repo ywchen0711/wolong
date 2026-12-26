@@ -391,7 +391,7 @@
   F.menuOptions = async function () {
     const LL = WL.llm, mi = LL ? LL.MODELS.findIndex(m => m.id === LL.model()) : -1;
     const k = await U.list([{ label: '音樂與音效', right: WL.sfx.muted ? '關' : '開' }, { label: '景深效果', right: C.post.maxBlur > 0 ? '開' : '關' }, { label: '回標題畫面' },
-      { label: 'AI 台詞（WebLLM）', right: LL && LL.wanted() ? '開' : '關', sub: LL ? LL.status() : '' }, { label: 'AI 模型', right: mi >= 0 ? LL.MODELS[mi].name.split('（')[0] : '', sub: mi >= 0 ? LL.MODELS[mi].name : '' }], { title: '設定' });
+      { label: 'AI 台詞（WebLLM）', right: LL && LL.wanted() ? '開' : '關', sub: LL ? LL.status() + (WL.sage && LL.wanted() ? '・已預先備好 ' + WL.sage.count() + ' 句台詞' : '') : '' }, { label: 'AI 模型', right: mi >= 0 ? LL.MODELS[mi].name.split('（')[0] : '', sub: mi >= 0 ? LL.MODELS[mi].name : '' }], { title: '設定' });
     if (k === 3 && LL) { LL.enable(!LL.wanted()); if (LL.wanted()) await U.narr('開始下載並載入模型（第一次約需數分鐘，之後瀏覽器會快取）。\n載入完成前會先使用內建的演義台詞。'); }
     if (k === 4 && LL) { const j = await U.list(LL.MODELS.map(m => ({ label: m.name })), { title: 'AI 模型' }); if (j >= 0) LL.enable(LL.wanted(), LL.MODELS[j].id); }
     if (k === 0) WL.sfx.toggle();

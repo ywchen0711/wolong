@@ -37,16 +37,30 @@ ok(fin && says.some(t => named.some(n => t.startsWith(n + '：'))), 'battle star
 await ev(() => { window._say = []; window._c = WL.sage.council('zhangfei'); });
 await until(() => !WL.ui.busy(), 10000);
 ok(await ev(() => window._say.some(t => t.startsWith('張飛：') && (t.includes('隆中') || t.includes('新野')))), 'council hint: ' + await ev(() => window._say.join(' / ')));
-// 模擬 WebLLM
-await ev(() => { const L = WL.llm; L.state = 'ready'; L.busy = false; L.engine = { chat: { completions: { create: async o => { window._prompt = o.messages; return { choices: [{ message: { content: '張飛：先生，俺看那新野城牆該修修了！\n諸葛亮：（搖扇）翼德莫急，亮自有安排。' } }] }; } } } }; });
+// 模擬 WebLLM：進場景就預先生成；用的時候不再呼叫模型
+await ev(() => { localStorage.removeItem('wolong-lines'); window._calls = 0; const L = WL.llm; L.state = 'ready'; L.busy = false;
+  L.engine = { chat: { completions: { create: async o => { window._calls++; window._prompt = o.messages; const u = o.messages[1].content; let c;
+    if (u.includes('開戰前')) c = '諸葛亮：預備開戰甲\n劉備：預備開戰乙\n關羽：預備開戰丙\n張飛：預備開戰丁\n諸葛亮：預備開戰戊\n張飛：預備開戰己';
+    else if (u.includes('打贏')) c = '諸葛亮：預備勝利甲\n劉備：預備勝利乙\n關羽：預備勝利丙\n張飛：預備勝利丁';
+    else if (u.includes('軍議')) c = '張飛：預備軍議甲\n諸葛亮：翼德稍安\n---\n劉備：預備軍議乙\n---\n關羽：預備軍議丙\n---\n諸葛亮：預備軍議丁';
+    else c = '農夫：預備閒談甲\n牧童：預備閒談乙\n老婦人：預備閒談丙\n老農：預備閒談丁';
+    await new Promise(r => setTimeout(r, 300)); return { choices: [{ message: { content: c } }] }; } } } };
+  WL.sage.prefetch(); });
+await until(() => window._calls >= 4 && !WL.llm.busy, 20000, null);
+const pre = await ev(() => ({ calls: window._calls, n: WL.sage.count(), sys: window._prompt[0].content }));
+ok(pre.n >= 10 && pre.sys.includes('目前劇情') && pre.sys.includes('目前場景'), 'prefetched ' + pre.n + ' lines in ' + pre.calls + ' calls');
+const c0 = await ev(() => window._calls);
+await ev(() => { window._say = []; window._b = WL.battle.run(['bandit'], { terrain: 'field', lvl: 1 }); });
+await until(() => WL.mode !== WL.field, 10000, null);
+await until(() => WL.mode === WL.field && !WL.ui.busy(), 60000);
+const bs = await ev(() => window._say.filter(t => t.includes('預備')));
+ok(bs.some(t => t.includes('預備開戰')), 'battle uses prefetched line: ' + bs.join(' / '));
 await ev(() => { window._say = []; window._c = WL.sage.council('zhangfei'); });
 await until(() => !WL.ui.busy() && window._say.length, 10000);
-const c2 = await ev(() => ({ say: window._say, sys: window._prompt && window._prompt[0].content }));
-ok(c2.sys && c2.sys.includes('翼德') && c2.sys.includes('目前劇情'), 'prompt has persona + progress');
-ok(c2.say.some(t => t.includes('新野城牆')), 'AI council shown: ' + c2.say.join(' / '));
-// 村民閒談：AI 多一句
-await ev(() => { WL.llm.engine.chat.completions.create = async () => ({ choices: [{ message: { content: '農夫：聽說曹兵又要南下，今年的麥子可別糟蹋了。' } }] }); window._say = []; const n = WL.field.npc('farmer'); window._t = WL.field.talk(n); });
+ok(await ev(() => window._say.some(t => t.includes('預備軍議甲'))), 'council uses prefetched group: ' + await ev(() => window._say.join(' / ')));
+await ev(() => { window._say = []; window._t = WL.field.talk(WL.field.npc('farmer')); });
 await until(() => window._say.length >= 3 && !WL.ui.busy(), 15000);
-ok(await ev(() => window._say.some(t => t.includes('今年的麥子可別糟蹋'))), 'villager AI line: ' + await ev(() => window._say.join(' / ')));
+ok(await ev(() => window._say.some(t => t.includes('預備閒談甲'))), 'villager uses prefetched line');
+ok(await ev(() => typeof WL.sage.take('nope') === 'object'), 'take() is synchronous; background refills: ' + (await ev(() => window._calls) - c0));
 ok(errs.length === 0, 'no errors ' + errs.slice(0, 5).join(' | '));
 await b.close();
