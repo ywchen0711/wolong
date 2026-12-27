@@ -46,7 +46,28 @@
     C.post.bloom = map.light && map.light.bloom != null ? map.light.bloom : .5;
     C.post.sat = map.light && map.light.sat != null ? map.light.sat : 1.08;
     if (map.music) WL.sfx.music(map.music);
-    if (!opt.noFade) { await C.fadeIn(.45); }
+    // 進城／出城：從後方走進畫面，同伴一個接一個跟上
+    let walkIn = null;
+    if (opt.walkIn && dir != null) {
+      const D0 = DIRS[dir], back = [];
+      for (let k = 1; k <= 3; k++) { const bx = x - D0[0] * k, by = y - D0[1] * k; if (!Wd.cell(map, bx, by) || F.blocked(bx, by, x, y, 'player') || Wd.cell(map, bx, by).water) break; back.push({ x: bx, y: by }); if (onExit(bx, by)) break; }
+      if (back.length) {
+        // 有城門就從城門下開始走；沒有就只從後面一格走進來
+        const si = back.some(b => onExit(b.x, b.y)) ? back.length - 1 : 0, start = back[si];
+        const path = []; for (let i = si - 1; i >= 0; i--) path.push(back[i]); path.push({ x, y });
+        // 往北進城時鏡頭在南邊，城門屋頂會擋住人：多走兩步
+        if (dir === 3) for (let k = 0; k < 2; k++) { const l = path[path.length - 1], nx = l.x + D0[0], ny = l.y + D0[1]; if (!Wd.cell(map, nx, ny) || F.blocked(nx, ny, l.x, l.y, 'player') || onExit(nx, ny) || onEvent(nx, ny)) break; path.push({ x: nx, y: ny }); }
+        placeActor(F.player, start.x, start.y); F.pos.x = start.x; F.pos.y = start.y; F.pos.fx = start.x; F.pos.fy = start.y;
+        F.followers.forEach(f => { f.x = start.x; f.y = start.y; placeActor(f.a, start.x, start.y); });
+        F.trail = [];
+        snapCamera();
+        F.lock++; F.pos.noArrive = true;
+        const moved = () => new Promise(r => { const chk = () => F.pos.moving ? requestAnimationFrame(chk) : r(); chk(); });
+        walkIn = (async () => { try { for (const t of path) { startMove(t.x, t.y); await moved(); } } finally { F.pos.noArrive = false; F.lock--; } })();
+      }
+    }
+    if (!opt.noFade) { await C.fadeIn(walkIn ? .6 : .45); }
+    if (walkIn) await walkIn;
     if (map.name && !opt.quiet) U.place(map.name);
     if (map.onEnter) { F.lock++; try { await map.onEnter(map); } finally { F.lock--; } }
   };
@@ -78,6 +99,14 @@
     if (who && who !== 'player' && F.pos.x === x && F.pos.y === y) return true;
     return false;
   };
+  function onEvent(x, y) {
+    for (const ev of F.map.events || []) if (x >= ev.x && x < ev.x + (ev.w || 1) && y >= ev.y && y < ev.y + (ev.h || 1) && !(ev.once && G.flags['ev:' + F.map.id + ':' + ev.id]) && !(ev.cond && !ev.cond())) return true;
+    return false;
+  }
+  function onExit(x, y) {
+    for (const ex of F.map.exits || []) if (x >= ex.x && x < ex.x + (ex.w || 1) && y >= ex.y && y < ex.y + (ex.h || 1)) return true;
+    return false;
+  }
   function standAt(x, y) {
     const c = Wd.cell(F.map, x, y); if (!c) return 0;
     if (c.stair) { let low = null; for (const [dx, dy] of DIRS) { const nh = Wd.hgt(F.map, x + dx, y + dy); if (nh < Wd.hgt(F.map, x, y) && (low == null || nh < low)) low = nh; } return low == null ? Wd.hgt(F.map, x, y) * .5 : (Wd.hgt(F.map, x, y) + low) * .25; }
@@ -95,7 +124,7 @@
       p.fx = p.from.x + (p.to.x - p.from.x) * k; p.fy = p.from.y + (p.to.y - p.from.y) * k;
       const y0 = standAt(p.from.x, p.from.y), y1 = standAt(p.to.x, p.to.y);
       F.player.set(p.fx + .5, y0 + (y1 - y0) * k, p.fy + .5);
-      if (k >= 1) { p.moving = false; p.x = p.to.x; p.y = p.to.y; G.x = p.x; G.y = p.y; arrived(); }
+      if (k >= 1) { p.moving = false; p.x = p.to.x; p.y = p.to.y; G.x = p.x; G.y = p.y; if (!p.noArrive) arrived(); }
     }
     if (!p.moving && !busy) {
       let d = -1;
@@ -110,6 +139,8 @@
       else if (C.hit('cancel')) { C.eat('cancel'); F.menu(); }
     }
     F.player.update(dt, p.moving, C.held('run') ? 1.5 : 1);
+    // 站在城門（出口格）上的人先藏起來：看起來像從門裡走出來、走進門裡
+    F.player.group.visible = !(p.noArrive && onExit(Math.round(p.fx), Math.round(p.fy)));
     // 跟隨者沿路徑
     for (let i = 0; i < F.followers.length; i++) {
       const f = F.followers[i], tgt = F.trail[i];
@@ -124,6 +155,7 @@
         const gy = standAt(Math.round(f.x), Math.round(f.y));
         f.a.set(f.x + .5, gy, f.y + .5);
       }
+      f.a.group.visible = !onExit(Math.round(f.x), Math.round(f.y));
     }
     // NPC 閒逛
     for (const n of F.npcs) {
@@ -204,10 +236,17 @@
 
   F.go = async function (mapId, x, y, dir) {
     F.lock++;
-    WL.sfx.door();
-    await C.fadeOut(.35);
+    // 繼續往前走一步，邊走邊淡出（不再觸發事件）
+    const p = F.pos, d = G.dir, nx = p.x + DIRS[d][0], ny = p.y + DIRS[d][1];
+    let out = null;
+    if (Wd.cell(F.map, nx, ny) && !Wd.cell(F.map, nx, ny).water) {
+      p.noArrive = true; startMove(nx, ny);
+      out = new Promise(r => { const chk = () => p.moving ? requestAnimationFrame(chk) : r(); chk(); });
+    }
+    await Promise.all([C.fadeOut(.5), out]);
+    p.noArrive = false;
     F.lock--;
-    await F.enter(mapId, x, y, dir);
+    await F.enter(mapId, x, y, dir, { walkIn: true });
   };
 
   F.fight = async function (enemies, opt) {
