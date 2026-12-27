@@ -89,77 +89,115 @@
   const idOf = nm => Object.keys(D.HEROES).find(k => D.HEROES[k].name === nm) || Object.keys(D.ENEMIES).find(k => D.ENEMIES[k].name === nm) || null;
   S.show = async function (lines) { for (const l of lines) await U.say(l.who, l.text, look(idOf(l.who))); };
 
-  // ══════ 預先生成：每到一個場景，就在背景請模型先寫好一批台詞存起來；要用時直接拿，絕不現場等模型 ══════
-  const PKEY = 'wolong-lines', CAP = 12;
-  let pool = {};
-  try { pool = JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch (e) { pool = {}; }
-  const saveP = () => { try { localStorage.setItem(PKEY, JSON.stringify(pool)); } catch (e) { /* 滿了就算了 */ } };
+  // ══════ 台詞庫：AI 寫好的台詞永久保存，不會用掉、不會因為換進度而丟掉 ══════
+  //   - 用的時候輪流拿（同一句不會連著出現），絕不現場等模型
+  //   - 存檔時把台詞庫一起存進存檔；讀檔時合併回來，所以讀舊檔也不用重新生成
+  //   - 背景慢慢生成：先補目前的地圖，再補這段劇情的其他地圖；每批之間休息幾秒，不搶畫面
+  const PKEY = 'wolong-lines', CAP = { start: 6, win: 4, council: 4, chat: 6 };
+  let lib = {};
+  function migrate(o) {                     // 舊格式 { key: [台詞…] } → { key: { l: [台詞…], i: 0 } }
+    const out = {};
+    for (const k in o || {}) { const v = o[k]; if (Array.isArray(v)) out[k] = { l: v, i: 0 }; else if (v && Array.isArray(v.l)) out[k] = { l: v.l, i: v.i || 0 }; }
+    return out;
+  }
+  try { lib = migrate(JSON.parse(localStorage.getItem(PKEY) || '{}')); } catch (e) { lib = {}; }
+  const saveP = () => { try { localStorage.setItem(PKEY, JSON.stringify(lib)); } catch (e) { /* 滿了就算了 */ } };
   S.stage = function () { const f = k => !!G.flags[k]; return ['lz_done', 'xy_meet', 'bowang_done', 'xy_fire', 'cb_done', 'jx_end'].filter(f).length; };
   const ROLE = { farmer: '農夫', farmer2: '老農', granny: '老婦人', child: '牧童', merchant: '商人', smith: '鐵匠', inn: '客棧掌櫃', soldier: '劉備軍士兵' };
   const mapId = () => (WL.field.map && WL.field.map.id) || G.map || '';
   const K = (kind, who, m) => 's' + S.stage() + ':' + (m || mapId()) + ':' + kind + (who ? ':' + who : '');
-  S.count = function () { let n = 0; for (const k in pool) n += pool[k].length; return n; };
+  S.count = function () { let n = 0; for (const k in lib) n += lib[k].l.length; return n; };
+  S.lib = () => lib;
   S.take = function (key) {
-    const a = pool[key]; if (!a || !a.length) { S.prefetch(); return null; }
-    const v = a.splice(Math.floor(Math.random() * a.length), 1)[0];
-    if (a.length < 2) S.prefetch();   // 快用完了：背景補貨
+    const e = lib[key]; if (!e || !e.l.length) { S.prefetch(); return null; }
+    const v = e.l[e.i % e.l.length]; e.i = (e.i + 1) % e.l.length;   // 輪流拿，不刪掉
     saveP(); return v;
   };
-  function put(key, v) { const a = pool[key] = pool[key] || []; a.push(v); if (a.length > CAP) a.shift(); }
-  // 舊進度的台詞丟掉，免得劇情對不上
-  function prune() { const st = 's' + S.stage() + ':'; for (const k in pool) if (k.indexOf(st) !== 0) delete pool[k]; }
-  const has = key => (pool[key] || []).length;
+  function put(key, v) {
+    const e = lib[key] = lib[key] || { l: [], i: 0 }, cap = CAP[key.split(':')[2]] || 6;
+    const txt = JSON.stringify(v); if (e.l.some(x => JSON.stringify(x) === txt)) return;
+    if (e.l.length < cap) e.l.push(v);
+  }
+  const has = key => (lib[key] && lib[key].l.length) || 0;
+  const full = key => has(key) >= (CAP[key.split(':')[2]] || 6);
   const partyIds = () => G.party.filter(id => S.P[id]);
-  function foesHere() {
-    const m = WL.field.map; if (!m) return [];
+  function foesOn(m) {
+    if (!m) return [];
     let tables = [];
     if (m.id === 'world') tables = Object.keys(D.ENCOUNTERS);
-    else { let z = null; try { z = m.enc && m.enc(G.x, G.y); } catch (e) { z = null; } tables = [z && z.table || (D.ENCOUNTERS[m.id] ? m.id : null)].filter(Boolean); }
+    else {
+      let z = null; if (m === WL.field.map) { try { z = m.enc && m.enc(G.x, G.y); } catch (e) { z = null; } }
+      tables = [z && z.table || (D.ENCOUNTERS[m.id] ? m.id : null)].filter(Boolean);
+    }
     const ids = new Set(); tables.forEach(t => (D.ENCOUNTERS[t] || []).forEach(g => g.forEach(x => ids.add(x))));
     return [...ids].map(name);
   }
-  function sysFor(ids) {
+  function sysFor(ids, m) {
     const pr = S.progress();
-    return SYS + '\n\n人物資料：\n' + ids.map(S.card).join('\n') + '\n\n目前劇情：' + pr[0] + '\n下一步：' + pr[1] + '\n目前場景：' + ((WL.field.map && WL.field.map.name) || '');
+    return SYS + '\n\n人物資料：\n' + ids.map(S.card).join('\n') + '\n\n目前劇情：' + pr[0] + '\n下一步：' + pr[1] + '\n目前場景：' + ((m && m.name) || '');
   }
   const MIX = '台詞要混合：約一半和目前劇情、場景有關，另一半是與劇情無關的性格閒話、感慨或化用演義名句。每句都不同。';
-  // 這個場景要準備的工作（還不夠的才做）
-  function jobs() {
-    const out = [], ps = partyIds(), m = mapId(), foes = foesHere();
-    if (ps.length && foes.length && ps.some(id => has(K('start', id)) < 3))
-      out.push({ ids: ps, n: ps.length * 3, prompt: `場景中可能遇到的敵人：${foes.join('、')}。為每位武將（${ps.map(name).join('、')}）各寫 3 句開戰前的喊話。${MIX}`, store: l => put(K('start', idOf(l.who) || l.who), l.text) });
-    if (ps.length && foes.length && ps.some(id => has(K('win', id)) < 2))
-      out.push({ ids: ps, n: ps.length * 2, prompt: `為每位武將（${ps.map(name).join('、')}）各寫 2 句打贏小戰鬥後的話。${MIX}`, store: l => put(K('win', idOf(l.who) || l.who), l.text) });
-    if (ps.length && ps.some(id => has(K('council', id)) < 2))
-      out.push({ ids: ps, n: ps.length * 5, group: 1, prompt: `寫「軍議」對話：為每位武將（${ps.map(name).join('、')}）各寫 2 段，每段由該武將開頭，2 到 3 行，可以有其他同伴接話。內容談目前處境、提醒下一步，或與劇情無關的閒談。段與段之間用一行「---」分隔。`, storeG: g => put(K('council', idOf(g[0].who) || g[0].who), g) });
-    const roles = [...new Set((WL.field.map && WL.field.map.npcs || []).map(n => ROLE[n.id]).filter(Boolean))].filter(r => has(K('chat', r)) < 3);
+  // 某張地圖還缺的台詞（已經夠的不再生成）
+  function jobsFor(m) {
+    const out = [], ps = partyIds(), mid = m.id, foes = foesOn(m), k = (kind, who) => K(kind, who, mid);
+    if (ps.length && foes.length && ps.some(id => !full(k('start', id))))
+      out.push({ m, ids: ps, n: ps.length * 3, prompt: `場景「${m.name}」中可能遇到的敵人：${foes.join('、')}。為每位武將（${ps.map(name).join('、')}）各寫 3 句開戰前的喊話。${MIX}`, store: l => put(k('start', idOf(l.who) || l.who), l.text) });
+    if (ps.length && foes.length && ps.some(id => !full(k('win', id))))
+      out.push({ m, ids: ps, n: ps.length * 2, prompt: `為每位武將（${ps.map(name).join('、')}）各寫 2 句在「${m.name}」打贏小戰鬥後的話。${MIX}`, store: l => put(k('win', idOf(l.who) || l.who), l.text) });
+    if (ps.length && ps.some(id => !full(k('council', id))))
+      out.push({ m, ids: ps, n: ps.length * 5, group: 1, prompt: `寫在「${m.name}」的「軍議」對話：為每位武將（${ps.map(name).join('、')}）各寫 2 段，每段由該武將開頭，2 到 3 行，可以有其他同伴接話。內容談目前處境、提醒下一步，或與劇情無關的閒談。段與段之間用一行「---」分隔。`, storeG: g => put(k('council', idOf(g[0].who) || g[0].who), g) });
+    const roles = [...new Set((m.npcs || []).map(n => ROLE[n.id]).filter(Boolean))].filter(r => !full(k('chat', r)));
     if (roles.length)
-      out.push({ ids: [], names: roles, n: roles.length * 3, prompt: `孔明在${(WL.field.map || {}).name}遇到的百姓：${roles.join('、')}。為每位各寫 3 句閒談，講時局、農事、天氣、家常或對孔明一行人的看法，其中可以有一兩句用鄉野口吻轉述下面這些三國舊事（不可改變事實）：${WL.tales ? WL.tales.material(3).join('／') : ''}。格式「身分：台詞」。${MIX}`, store: l => put(K('chat', l.who), l.text) });
-    return out.map(j => Object.assign(j, { key: m + ':' + S.stage() }));
+      out.push({ m, ids: [], names: roles, n: roles.length * 3, prompt: `孔明在${m.name}遇到的百姓：${roles.join('、')}。為每位各寫 3 句閒談，講時局、農事、天氣、家常或對孔明一行人的看法，其中可以有一兩句用鄉野口吻轉述下面這些三國舊事（不可改變事實）：${WL.tales ? WL.tales.material(3).join('／') : ''}。格式「身分：台詞」。${MIX}`, store: l => put(k('chat', l.who), l.text) });
+    out.forEach((j, i) => { j.id = mid + ':' + ['start', 'win', 'council', 'chat'][i]; });
+    return out;
   }
-  let running = false, want = false;
-  S.gen = 0;
+  // 下一批要做的：目前地圖優先，再來是其他地圖
+  function nextJob() {
+    const cur = WL.field.map, maps = [cur].concat(Object.keys(WL.maps).map(id => WL.maps[id]).filter(m => m && m !== cur));
+    for (const m of maps) { if (!m) continue; const j = jobsFor(m).find(j => (tries[j.id] || 0) < 3); if (j) return j; }
+    return null;
+  }
+  S.pending = function () { const cur = WL.field.map; return cur ? jobsFor(cur).length : 0; };
+  let running = false, want = false, fails = 0, tries = {};   // tries：每批工作試了幾次（生不出新台詞的不會一直卡在前面）
+  S.gen = 0; S.REST = 4000;                 // 每批之間休息幾毫秒（背景慢慢來）
   S.prefetch = function () { want = true; pump(); };
   async function pump() {
     if (running || !want || !WL.llm || !WL.llm.ready()) return;
-    running = true; want = false; prune();
+    running = true; want = false;
     try {
-      for (const j of jobs()) {
-        if (!WL.llm.ready()) { want = true; break; }
+      const j = nextJob();
+      if (j) {
+        tries[j.id] = (tries[j.id] || 0) + 1;
         const names = j.names || j.ids.map(name);
-        const raw = await WL.llm.ask(sysFor(j.ids), j.prompt + '\n共約 ' + j.n + ' 行。', Math.min(1400, 45 * j.n + 60), 90000);
-        if (!raw) continue;
-        if (j.group) raw.split(/\n\s*-{3,}\s*\n?/).forEach(seg => { const g = S.parse(seg, names); if (g.length) j.storeG(g); });
-        else S.parse(raw, names).forEach(j.store);
-        S.gen++; saveP();
+        const raw = await WL.llm.ask(sysFor(j.ids, j.m), j.prompt + '\n共約 ' + j.n + ' 行。', Math.min(1400, 45 * j.n + 60), 90000);
+        if (raw) {
+          const before = S.count();
+          if (j.group) raw.split(/\n\s*-{3,}\s*\n?/).forEach(seg => { const g = S.parse(seg, names); if (g.length) j.storeG(g); });
+          else S.parse(raw, names).forEach(j.store);
+          S.gen++; saveP();
+          fails = 0;
+        } else fails++;
+        want = fails < 5;                   // 模型一直沒回應就先停，換場景再試
       }
     } finally { running = false; }
-    if (want) setTimeout(pump, 500);
+    if (want) setTimeout(pump, S.REST);
   }
+  // 存檔時把台詞庫一起存；讀檔時合併回來
+  const save0 = G.save, load0 = G.load;
+  G.save = function (n) {
+    save0.apply(this, arguments);
+    try { const k = 'wolong-save-' + n, d = JSON.parse(localStorage.getItem(k)); d.lines = lib; localStorage.setItem(k, JSON.stringify(d)); } catch (e) { /* 存不下就只存進度 */ }
+  };
+  G.load = function (n) {
+    const r = load0.apply(this, arguments);
+    if (r && G.lines) { const add = migrate(G.lines); for (const key in add) { if (!lib[key]) lib[key] = add[key]; else add[key].l.forEach(v => put(key, v)); } delete G.lines; saveP(); }
+    fails = 0; tries = {}; return r;
+  };
   // 模型載入完成、換場景、換進度、同伴變動時都會補貨
   let sig = '';
-  setInterval(() => { const s2 = mapId() + '|' + S.stage() + '|' + G.party.join(','); if (s2 !== sig) { sig = s2; S.prefetch(); } else if (want) pump(); }, 2000);
-  setInterval(() => { if (WL.llm && WL.llm.ready()) pump(); }, 5000);
+  setInterval(() => { const s2 = mapId() + '|' + S.stage() + '|' + G.party.join(','); if (s2 !== sig) { sig = s2; fails = 0; tries = {}; S.prefetch(); } }, 2000);
+  setInterval(() => { if (WL.llm && WL.llm.ready() && !running) S.prefetch(); }, 8000);
 
   // ── 一般戰鬥開場：敵將叫陣或我方武將喊話（從預備的台詞拿，沒有就用內建名句）──
   S.battleStart = async function (enemyIds, pids) {

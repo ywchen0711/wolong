@@ -45,7 +45,7 @@ await ev(() => { localStorage.removeItem('wolong-lines'); window._calls = 0; con
     else if (u.includes('軍議')) c = '張飛：預備軍議甲\n諸葛亮：翼德稍安\n---\n劉備：預備軍議乙\n---\n關羽：預備軍議丙\n---\n諸葛亮：預備軍議丁';
     else c = '農夫：預備閒談甲\n牧童：預備閒談乙\n老婦人：預備閒談丙\n老農：預備閒談丁';
     await new Promise(r => setTimeout(r, 300)); return { choices: [{ message: { content: c } }] }; } } } };
-  WL.sage.prefetch(); });
+  WL.sage.REST = 150; WL.sage.prefetch(); });
 await until(() => window._calls >= 4 && !WL.llm.busy, 20000, null);
 const pre = await ev(() => ({ calls: window._calls, n: WL.sage.count(), sys: window._prompt[0].content }));
 ok(pre.n >= 10 && pre.sys.includes('目前劇情') && pre.sys.includes('目前場景'), 'prefetched ' + pre.n + ' lines in ' + pre.calls + ' calls');
@@ -62,6 +62,23 @@ await ev(() => { window._say = []; const r0 = Math.random; Math.random = () => 0
 await until(() => window._say.length >= 3 && !WL.ui.busy(), 15000);
 ok(await ev(() => window._say.some(t => t.includes('預備閒談甲'))), 'villager uses prefetched line');
 ok(await ev(() => typeof WL.sage.take('nope') === 'object'), 'take() is synchronous; background refills: ' + (await ev(() => window._calls) - c0));
+// 台詞庫：用過不會消失；背景接著幫其他地圖生成；存檔帶著台詞庫，讀檔不用重新生成
+const n1 = await ev(() => WL.sage.count());
+await ev(() => { const S = WL.sage, k = Object.keys(S.lib()).find(k => k.includes(':start:')); for (let i = 0; i < 10; i++) S.take(k); });
+ok(await ev(() => WL.sage.count()) >= n1, 'lines are kept after use (' + n1 + ' -> ' + await ev(() => WL.sage.count()) + ')');
+await until(() => Object.keys(WL.sage.lib()).some(k => k.split(':')[1] !== (WL.field.map.id)), 20000, null);
+const maps = await ev(() => [...new Set(Object.keys(WL.sage.lib()).map(k => k.split(':')[1]))]);
+ok(maps.length >= 2, 'background moves on to other maps: ' + maps.join(','));
+await ev(() => { WL.G.save(3); WL.llm.state = 'off'; window._c2 = window._calls; });
+const saved = await ev(() => { const d = JSON.parse(localStorage.getItem('wolong-save-3')); return d.lines ? Object.keys(d.lines).length : 0; });
+ok(saved > 0, 'save file carries the line library (' + saved + ' keys)');
+const nSaved = await ev(() => WL.sage.count());
+await ev(() => { const L = WL.sage.lib(); Object.keys(L).forEach(k => delete L[k]); localStorage.removeItem('wolong-lines'); });
+ok(await ev(() => WL.sage.count()) === 0, 'library wiped (simulating a fresh browser)');
+await ev(() => WL.G.load(3));
+const nLoaded = await ev(() => WL.sage.count());
+ok(nLoaded === nSaved && await ev(() => window._calls === window._c2), 'loading the save restores ' + nLoaded + ' lines without calling the AI');
+await ev(() => { WL.llm.state = 'ready'; });
 // 三國軼聞
 await ev(() => { window._say = []; window._ban = []; const b0 = WL.tales.banner; WL.tales.banner = function (t) { window._ban.push(t); return b0.apply(this, arguments); }; window._b = WL.battle.run(['bandit', 'bandit', 'bandit'], { terrain: 'field', lvl: 1 }); });
 await until(() => WL.mode !== WL.field, 10000, null);
