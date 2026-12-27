@@ -127,11 +127,13 @@
       F.player.set(p.fx + .5, y0 + (y1 - y0) * k, p.fy + .5);
       if (k >= 1) { p.moving = false; p.x = p.to.x; p.y = p.to.y; G.x = p.x; G.y = p.y; if (!p.noArrive) arrived(); }
     }
-    if (F.grinding && !p.moving && !busy) {
+    // 剛走到的格子可能觸發了事件（arrived 會上鎖），要重新判斷，否則按住方向鍵會多走一步、事件觸發兩次
+    const busyNow = busy || U.busy() || F.lock > 0 || F.scripted;
+    if (F.grinding && !p.moving && !busyNow) {
       const d = grindDir();
       if (d >= 0) { F.player.face(d); G.dir = d; startMove(p.x + DIRS[d][0], p.y + DIRS[d][1]); }
     }
-    if (!p.moving && !busy && !F.grinding) {
+    if (!p.moving && !busyNow && !F.grinding) {
       let d = -1;
       if (C.held('down')) d = 0; else if (C.held('left')) d = 1; else if (C.held('right')) d = 2; else if (C.held('up')) d = 3;
       if (d >= 0) {
@@ -215,8 +217,9 @@
         if (ev.once && G.flags['ev:' + map.id + ':' + ev.id]) continue;
         if (ev.cond && !ev.cond()) continue;
         if (ev.once) G.flags['ev:' + map.id + ':' + ev.id] = 1;
-        F.lock++;
-        try { await ev.run(); } finally { F.lock--; }
+        if (ev._running) return;   // 同一個事件還在進行中，不重複觸發
+        F.lock++; ev._running = true;
+        try { await ev.run(); } finally { F.lock--; ev._running = false; }
         return;
       }
     }
