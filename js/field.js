@@ -41,7 +41,7 @@
     C.view(sc, F.camera);
     snapCamera();
     WL.mode = F;
-    F.lock = 0; F.encSteps = 0;
+    if (!(F.lock > 0)) F.lock = 0; F.encSteps = 0;   // 劇情中換地圖時保留鎖定，不歸零（否則劇情結束時會減成負數）
     C.post.warm = map.light && map.light.warm != null ? map.light.warm : 1;
     C.post.bloom = map.light && map.light.bloom != null ? map.light.bloom : .5;
     C.post.sat = map.light && map.light.sat != null ? map.light.sat : 1.08;
@@ -117,6 +117,7 @@
     if (!F.map) return;
     G.time += dt;
     const p = F.pos;
+    if (F.lock < 0) F.lock = 0;
     const busy = U.busy() || F.lock > 0 || F.scripted;
     if (p.moving) {
       p.t += dt * (C.held('run') ? 7.5 : 4.6) * (F.map.speed || 1);
