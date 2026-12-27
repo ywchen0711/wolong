@@ -314,12 +314,12 @@
     await C.fadeIn(.4);
   }
 
-  // 漢水夜渡（火燒新野之後）
+  // 白河夜渡（火燒新野之後）
   async function sceneFerry() {
     const f = F();
     f.scripted = true; setf('sl_ferry');
     WL.sfx.music('boss');
-    await narr('漢水渡口。夜色中，數萬百姓擠在岸邊等船，對岸是樊城的燈火。');
+    await narr('白河渡口。夜色中，數萬百姓擠在岸邊等船，對岸是樊城的燈火。');
     await narr('忽然，北面傳來急促的馬蹄聲——一支曹軍輕騎繞過了火場，直撲渡口！');
     await sayE('yanchong', '我乃虎豹騎校尉閻崇！劉備帶著這群百姓，就是一群累贅——給我燒船！一個也不許放走！');
     await U.say('百姓', '曹軍來了！船……船還沒回來啊！', L.farmer);
@@ -345,7 +345,7 @@
     await say('shenlie', '（笑）那說好了！為了那一天，我沈烈就算死——');
     await say('zhuge', '不許說死。亮教你的第一課，忘了？');
     await say('shenlie', '……「活著守住大家」。記得，記得！');
-    await narr('星空下，漢水靜靜地流著。\n誰也不知道，這是他們最後一個安穩的夜晚。');
+    await narr('星空下，白河靜靜地流著。\n誰也不知道，這是他們最後一個安穩的夜晚。');
     G.healAll();
     f.scripted = false;
   }
@@ -546,10 +546,12 @@
     await C.fadeOut(.5);
     f.scripted = false;
     await F().enter('xinye', 17, 22, 3, { quiet: true });
+    await sceneFireTown();   // 回城直接接劇情，不必再走一步
   }
 
   async function sceneFireTown() {
     const f = F();
+    if (f.scripted || flag('xy_fire') || G.map !== 'xinye') return;
     f.scripted = true;
     if (!flag('bw_praise')) {
       setf('bw_praise');
@@ -564,6 +566,7 @@
       if (flag('sl_join')) {
         await say('zhangfei', '還有你，沈家小子！你那一路逃得可真像，曹軍追得連頭盔都掉了！哈哈哈！');
         await say('shenlie', '張將軍過獎！下回，我要跟你一起殺在最前面！');
+        f.addNpc({ id: 'ahe_s', look: L.ahe, x: 15, y: 21, dir: 2 });
         await narr('阿禾捧著一面連夜繡好的赤色大旗跑了過來，上面寫著四個大字——「新野義勇」。');
         await say('ahe', '哥哥！旗子繡好了！');
         await say('shenlie', '（高高舉起大旗）新野義勇！從今以後，這面旗在哪裡，百姓就在哪裡！');
@@ -577,7 +580,7 @@
     await say('zhuge', '至於曹仁——亮再借新野一把火。');
     await narr('新野城中，家家戶戶的屋頂都堆上了硫磺焰硝。城門大開，空無一人。');
     await C.fadeOut(.6);
-    f.removeNpc('guanyu'); f.removeNpc('zhangfei'); f.removeNpc('liubei');
+    f.removeNpc('guanyu'); f.removeNpc('zhangfei'); f.removeNpc('liubei'); f.removeNpc('ahe_s');
     f.scripted = false;
     G.flags.xy_lock = 1;
     await F().enter('xinye_night', 17, 14, 0, { quiet: true });
@@ -612,13 +615,14 @@
         await WL.battle.run(['caohong', 'caoren', 'captain'], { story: 1, boss: 1, terrain: 'fire', lvl: 5, hp: .7,
           intro: [['諸葛亮', '東門外白河上游，雲長將軍已經用沙袋截住河水。只要把他們逼出東門——', L.zhuge]] });
         await narr('曹軍狼狽逃出東門，又遭白河決堤之水沖擊，人馬淹死無數。');
-        await narr('劉備率軍民渡過漢水，退入樊城。但曹操大軍緊追不捨……');
+        const ferry = flag('sl_join') && !flag('sl_ferry');
+        await narr(ferry ? '劉備率軍民連夜往南撤，要渡過白河，退往樊城……' : '劉備率軍民渡過白河，退入樊城。但曹操大軍緊追不捨……');
         setf('xy_fire'); delete G.flags.xy_lock;
         G.healAll();
         f.scripted = false;
         await C.fadeOut(.6);
         await F().enter('world', 26, 18, 0, { quiet: true });
-        if (flag('sl_join') && !flag('sl_ferry')) { await sceneFerry(); WL.sfx.music('world'); }
+        if (ferry) { await sceneFerry(); WL.sfx.music('world'); }
         await narr('（樊城也守不住了。往南渡過漢水，前往襄陽。）');
       },
     });
