@@ -20,7 +20,12 @@
     soldier: { skin: '#d4ab84', hair: '#2a2420', hat: 'helmet', hatC: '#6a6a60', robe: '#5a6a50', armor: '#6e6a58', weapon: 'spear' },
     liuqi: { skin: '#e2bf9c', hair: '#2a2420', hat: 'guan', hatC: '#4a3a30', robe: '#6a5a7a', trim: '#a08a50', gentle: 1 },
     ladygan: { skin: '#e6c6a6', hair: '#2a2420', hat: 'bun', hatC: '#8a6a50', robe: '#7a5a64', trim: '#a08a6a' },
+    // 原創人物：新野義勇
+    shenlie: { skin: '#d4ab84', hair: '#1e1a18', hat: 'band', hatC: '#8a3a30', robe: '#7a4a3a', armor: '#5e5448', weapon: 'spear', tassel: '#8a3a30', stern: 1 },
+    ahe: { skin: '#e6c6a6', hair: '#2a2420', hat: 'bun', hatC: '#8a4a44', robe: '#9a6a5a', trim: '#6a4a3a', small: 1 },
+    yiyong: { skin: '#c9a07a', hair: '#2a2420', hat: 'band', hatC: '#8a3a30', robe: '#6a5a44', weapon: 'spear' },
     // 敵軍
+    yanchong: { skin: '#d8b08a', hair: '#1e1a18', hat: 'helmet', hatC: '#3a3a42', plume: '#2a2a36', robe: '#24242e', armor: '#383844', weapon: 'glaive', beard: 'short', stern: 1 },
     bandit: { skin: '#c49a74', hair: '#2a2420', hat: 'band', hatC: '#6a4a34', robe: '#6a5a44', weapon: 'axe' },
     banditboss: { skin: '#b88a64', hair: '#1e1a18', hat: 'band', hatC: '#7a3a30', robe: '#5a4a34', armor: '#5e5048', weapon: 'axe', beard: 'bushy', big: 1, stern: 1 },
     yellow: { skin: '#c9a07a', hair: '#2a2420', hat: 'yellow', robe: '#7a6a44', weapon: 'staff' },
@@ -50,6 +55,8 @@
       bio: '豹頭環眼，聲若巨雷。性急如火，對兄長忠心耿耿。' },
     zhaoyun: { name: '趙雲', zi: '子龍', title: '將軍', str: 95, int: 78, lead: 90, agi: 92, troops: 400, grow: 50, look: LOOK.zhaoyun,
       bio: '常山人，一桿長槍出入千軍。沉穩謹慎，是劉備最信任的護衛。' },
+    shenlie: { name: '沈烈', zi: '子熾', title: '義勇隊長', str: 86, int: 46, lead: 72, agi: 84, troops: 330, grow: 44, tac: ['rally'], look: LOOK.shenlie,
+      bio: '徐州人。曹操攻徐州那年失去雙親，背著妹妹阿禾隨劉備軍逃到新野，召集鄉里少年組成「新野義勇」。性烈如火。（本作原創人物）' },
   };
 
   // 策略
@@ -97,6 +104,7 @@
     a_leather: { name: '皮甲', price: 70, slot: 'arm', def: 5, desc: '統率 +5' },
     a_iron: { name: '鐵甲', price: 210, slot: 'arm', def: 10, desc: '統率 +10' },
     a_scale: { name: '魚鱗甲', price: 450, slot: 'arm', def: 16, desc: '統率 +16' },
+    w_lie: { name: '烈魂槍', price: 0, slot: 'wpn', atk: 15, desc: '武力 +15。沈烈的舊鐵槍，槍桿刻著一個「烈」字（劇情取得）' },
     a_robe: { name: '八卦道袍', price: 0, slot: 'arm', def: 8, int: 6, desc: '統率 +8、智力 +6（只能從寶箱取得）' },
   };
   D.SHOPS = {
@@ -114,6 +122,9 @@
     archer: { name: '曹軍弓兵', look: LOOK.cao_a, str: 56, int: 50, lead: 44, agi: 54, troops: 260, exp: 20, gold: 22, tac: ['e_arrow'], tacP: .35 },
     captain: { name: '曹軍校尉', look: LOOK.cao_c, str: 70, int: 52, lead: 60, agi: 58, troops: 420, exp: 30, gold: 34 },
     tiger: { name: '虎豹騎', look: LOOK.caochun, str: 82, int: 40, lead: 70, agi: 84, troops: 520, exp: 46, gold: 40 },
+    yiyong: { name: '新野義勇', look: LOOK.yiyong, str: 50, int: 30, lead: 40, agi: 56, troops: 180, exp: 12, gold: 0 },
+    shenlie_e: { name: '沈烈', look: LOOK.shenlie, str: 80, int: 40, lead: 58, agi: 78, troops: 520, exp: 60, gold: 0, boss: 1 },
+    yanchong: { name: '閻崇', look: LOOK.yanchong, str: 86, int: 52, lead: 78, agi: 82, troops: 1700, exp: 300, gold: 260, boss: 1, tac: ['e_arrow', 'e_rally'], tacP: .25 },
     // 名將
     yujin: { name: '于禁', look: LOOK.yujin, str: 78, int: 62, lead: 84, agi: 62, troops: 900, exp: 120, gold: 120, boss: 1, tac: ['e_rally'], tacP: .2 },
     lidian: { name: '李典', look: LOOK.lidian, str: 70, int: 78, lead: 76, agi: 60, troops: 760, exp: 110, gold: 110, boss: 1, tac: ['e_fire', 'e_heal'], tacP: .4 },
