@@ -67,9 +67,10 @@
   }
 
   // ───── 單位 ─────
+  const K = .5;   // 戰鬥中人物的大小（1 = 原本的大小）
   function makeUnit(side, def, idx, n) {
     const u = Object.assign({ side, idx, buff: { atk: 0, def: 0, agi: 0 }, confused: 0, defend: false }, def);
-    u.actor = new Wd.Actor(def.look, { dir: side === 'p' ? 1 : 2, scale: def.boss ? 1.45 : 1.3 });
+    u.actor = new Wd.Actor(def.look, { dir: side === 'p' ? 1 : 2, scale: (def.boss ? 1.45 : 1.3) * K });
     // 位置：我方在右，敵方在左；交錯兩列
     const col = idx % 2, row = idx;
     const zz = -2.2 + row * (n > 1 ? 4.6 / Math.max(1, n - 1) : 0) + (n === 1 ? 1.2 : 0);
@@ -79,8 +80,8 @@
     u.squad = [];
     const sLook = side === 'p' ? D.LOOK.soldier : (def.armyLook || D.LOOK.cao_s);
     for (let i = 0; i < 6; i++) {
-      const s = new Wd.Actor(sLook, { dir: side === 'p' ? 1 : 2, scale: .72 });
-      const ox = (side === 'p' ? 1 : -1) * (.9 + (i % 3) * .55), oz = -.45 + Math.floor(i / 3) * .7 + (i % 3) * .12;
+      const s = new Wd.Actor(sLook, { dir: side === 'p' ? 1 : 2, scale: .72 * K });
+      const ox = (side === 'p' ? 1 : -1) * (.6 + (i % 3) * .35), oz = -.3 + Math.floor(i / 3) * .45 + (i % 3) * .08;
       s.off = new T.Vector3(ox, 0, oz); s.set(u.home.x + ox, 0, u.home.z + oz);
       u.squad.push(s);
     }
@@ -475,7 +476,7 @@
     const w = window.innerWidth, h = window.innerHeight;
     for (const u of units) {
       if (!u.label) continue;
-      v3.copy(u.actor.group.position); v3.y += (u.boss ? 3.2 : 2.7); v3.project(cam);
+      v3.copy(u.actor.group.position); v3.y += (u.boss ? 3.2 : 2.7) * K - .25; v3.project(cam);
       u.label.style.left = ((v3.x + 1) / 2 * w) + 'px'; u.label.style.top = ((1 - v3.y) / 2 * h) + 'px';
       u.label.style.opacity = u.troops > 0 ? 1 : .35;
     }
@@ -528,7 +529,7 @@
     ambush(t) {
       const p = t.actor.group.position;
       for (let i = 0; i < 5; i++) {
-        const a = new Wd.Actor(D.LOOK.soldier, { dir: p.x > 0 ? 2 : 1, scale: .8 });
+        const a = new Wd.Actor(D.LOOK.soldier, { dir: p.x > 0 ? 2 : 1, scale: .8 * K });
         a.set(p.x + (p.x > 0 ? -1 : 1) * rnd(1.5, 2.5), 0, p.z + rnd(-1.4, 1.4)); this.scene.add(a.group);
         a.group.position.y = -1.2; C.tween(a.group.position, 'y', 0, .2);
         this.list.push({ actor: a, life: .9, t: 0 });
@@ -546,7 +547,7 @@
     }
     text(t, s, col, delay) {
       const d = U.el('div', 'dmg', s); d.style.color = col || '#e8d8b0'; document.getElementById('ui').appendChild(d);
-      const p = t.actor.group.position.clone(); p.y += 1.9; p.x += rnd(-.3, .3);
+      const p = t.actor.group.position.clone(); p.y += 1.9 * K; p.x += rnd(-.3, .3);
       this.texts.push({ d, p, t: -(delay || 0) });
     }
     update(dt) {
