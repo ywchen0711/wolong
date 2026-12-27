@@ -73,7 +73,7 @@
     u.actor = new Wd.Actor(def.look, { dir: side === 'p' ? 1 : 2, scale: (def.boss ? 1.45 : 1.3) * K });
     // 位置：我方在右，敵方在左；交錯兩列
     const col = idx % 2, row = idx;
-    const zz = -2.2 + row * (n > 1 ? 4.6 / Math.max(1, n - 1) : 0) + (n === 1 ? 1.2 : 0);
+    const zz = -3 + row * (n > 1 ? 5.2 / Math.max(1, n - 1) : 0) + (n === 1 ? 2.6 : 0);
     u.home = new T.Vector3(side === 'p' ? 3.4 + col * 1.1 : -3.4 - col * 1.1, 0, zz);
     u.actor.set(u.home.x, 0, u.home.z);
     // 小兵：站在武將後方
@@ -81,7 +81,7 @@
     const sLook = side === 'p' ? D.LOOK.soldier : (def.armyLook || D.LOOK.cao_s);
     for (let i = 0; i < 6; i++) {
       const s = new Wd.Actor(sLook, { dir: side === 'p' ? 1 : 2, scale: .72 * K });
-      const ox = (side === 'p' ? 1 : -1) * (.6 + (i % 3) * .35), oz = -.3 + Math.floor(i / 3) * .45 + (i % 3) * .08;
+      const ox = (side === 'p' ? 1 : -1) * (.55 + (i % 3) * .3), oz = -.18 + Math.floor(i / 3) * .3 + (i % 3) * .04;
       s.off = new T.Vector3(ox, 0, oz); s.set(u.home.x + ox, 0, u.home.z + oz);
       u.squad.push(s);
     }
@@ -146,17 +146,20 @@
     for (const u of units) { scene.add(u.actor.group); for (const s of u.squad) scene.add(s.group); squadVisible(u); if (u.troops <= 0) downPose(u, true); }
     const fx = new FX(scene);
     C.view(scene, cam);
-    let camT = 0; const camBase = new T.Vector3(0, 7.4, 16.5), look = new T.Vector3(0, .9, 0);
+    let camT = 0; const camBase = new T.Vector3(0, 7.4, 16.5), look = new T.Vector3(0, .9, -.4);
     const camGoal = { x: 0, z: 0, zoom: 1 };
     cam.position.set(-6, 7, 14); cam.lookAt(look);
     const mode = { update(dt) {
       camT += dt;
       const z = camGoal.zoom;
+      // 窄螢幕：保持水平視角不變（加大垂直視角），兩邊的人都看得到
+      const fov = Math.min(70, 2 * Math.atan(Math.tan(15 * Math.PI / 180) * Math.max(1, 1.7 / (cam.aspect || 1.7))) * 180 / Math.PI);
+      if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix(); }
       const tx = camGoal.x + Math.sin(camT * .25) * .4, tz = camGoal.z;
       cam.position.x += (tx * .6 + camBase.x - cam.position.x) * Math.min(1, dt * 2.5);
       cam.position.y += (camBase.y * z - cam.position.y) * Math.min(1, dt * 2.5);
       cam.position.z += (tz + camBase.z * z - cam.position.z) * Math.min(1, dt * 2.5);
-      look.x += (camGoal.x - look.x) * Math.min(1, dt * 3); look.z += (camGoal.z - look.z) * Math.min(1, dt * 3);
+      look.x += (camGoal.x - look.x) * Math.min(1, dt * 3); look.z += (camGoal.z - .4 - look.z) * Math.min(1, dt * 3);
       cam.lookAt(look);
       C.post.focus = cam.position.distanceTo(look); C.post.range = 3.2; C.post.maxBlur = 5;
       for (const u of units) { u.actor.update(dt, u.walking); if (u.alive !== false) for (const s of u.squad) s.update(dt, u.walking); }

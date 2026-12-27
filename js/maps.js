@@ -175,7 +175,7 @@
     // 道路與城池空地一律壓平：山是先畫的，不然道路會卡在山腰的高台上（隆中草廬就在西山腳）
     for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (g.r[y][x] === ':' || g.r[y][x] === '=') g.hr[y][x] = '0';
     M.world = Object.assign(g.done(), {
-      id: 'world', name: '荊州', music: 'world', actorScale: .62, camH: 9.5, camD: 11.5, fov: 34, outer: 'grass2', noFollow: true, speed: 1.15,
+      id: 'world', name: '荊州', music: 'world', actorScale: .62, camH: 9.5, camD: 11.5, fov: 34, outer: 'grass2', speed: 1.15,
       light: { sky: '#a4b6bc', fog: '#b0bcb8', fogNear: 26, fogFar: 54, sun: '#ffe4bc', amb: .64, parts: 'leaves', warm: 1.05 },
       dofRange: 3.5, dofBlur: 7,
       props: [

@@ -15,14 +15,15 @@
     const sc = F.world.scene;
     // 主角：隊伍第一人（沒有隊伍時用 opt.lead）
     const leadId = opt.lead || map.lead || G.party[0] || 'zhuge';
+    F.leadId = leadId;
     F.player = new Wd.Actor(D.HEROES[leadId] ? D.HEROES[leadId].look : D.LOOK[leadId], { dir: G.dir, scale: map.actorScale });
     sc.add(F.player.group);
     F.pos = { x, y, fx: x, fy: y, moving: false, t: 0, from: null, to: null };
     placeActor(F.player, x, y);
-    // 跟隨者（隊伍其他人，最多 3）
+    // 跟隨者：上陣的武將（隊伍前五位）
     F.followers = [];
     if (!map.noFollow) {
-      const others = G.party.filter(id => id !== leadId).slice(0, 3);
+      const others = fieldParty(leadId);
       for (const id of others) { const a = new Wd.Actor(D.HEROES[id].look, { dir: G.dir, scale: map.actorScale }); sc.add(a.group); F.followers.push({ id, a, x, y, trail: [] }); placeActor(a, x, y); }
     }
     F.trail = [];
@@ -273,12 +274,19 @@
     F.trail = []; for (const f of F.followers) { f.x = x; f.y = y; placeActor(f.a, x, y); }
     snapCamera();
   };
+  function fieldParty(leadId) { return G.party.slice(0, 5).filter(id => id !== leadId && D.HEROES[id]).slice(0, 4); }
   F.refreshParty = function () {
     for (const f of F.followers) F.world.scene.remove(f.a.group);
     F.followers = [];
-    const leadId = G.party[0];
-    const others = G.party.filter(id => id !== leadId).slice(0, 3);
-    for (const id of others) { const a = new Wd.Actor(D.HEROES[id].look, { dir: G.dir }); F.world.scene.add(a.group); const f = { id, a, x: F.pos.x, y: F.pos.y }; F.followers.push(f); placeActor(a, f.x, f.y); }
+    const map = F.map, sc = map.actorScale;
+    // 帶頭的人換了（調整出陣順序）就換掉玩家的樣子
+    const leadId = map.lead || G.party[0] || 'zhuge';
+    if (leadId !== F.leadId && D.HEROES[leadId]) {
+      F.world.scene.remove(F.player.group);
+      F.player = new Wd.Actor(D.HEROES[leadId].look, { dir: G.dir, scale: sc }); F.world.scene.add(F.player.group);
+      placeActor(F.player, F.pos.x, F.pos.y); F.leadId = leadId;
+    }
+    if (!map.noFollow) for (const id of fieldParty(F.leadId)) { const a = new Wd.Actor(D.HEROES[id].look, { dir: G.dir, scale: sc }); F.world.scene.add(a.group); const f = { id, a, x: F.pos.x, y: F.pos.y }; F.followers.push(f); placeActor(a, f.x, f.y); }
     F.trail = [];
   };
 
@@ -383,7 +391,7 @@
     const a = await pickHero('出陣順序：前五位上場。選第一位'); if (!a) return;
     const b = await pickHero('與誰交換？'); if (!b || a === b) return;
     const i = G.party.indexOf(a), j = G.party.indexOf(b);[G.party[i], G.party[j]] = [G.party[j], G.party[i]];
-    hudParty();
+    hudParty(); F.refreshParty();
   };
   F.menuSave = async function () {
     const k = await U.list([1, 2, 3].map(n => { const d = G.peek(n); return { label: `存檔 ${n}`, right: d ? `${WL.maps[d.map] ? WL.maps[d.map].name : ''}　${G.fmtTime(d.time)}` : '（空）' }; }), { title: '存檔' });
