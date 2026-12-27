@@ -45,7 +45,8 @@
           more.style.visibility = 'hidden';
         } else {
           more.style.visibility = 'visible';
-          if (C.hit('ok') || C.hit('cancel') || U.fast) { C.eat(); pop(o); res(); }
+          if (U.autoAdv) o.wait = (o.wait || 0) + dt;   // 自動練功：訊息自己往下走
+          if (C.hit('ok') || C.hit('cancel') || U.fast || o.wait > .8) { C.eat(); pop(o); res(); }
         }
       } });
       box.addEventListener('click', () => C.press('ok'));

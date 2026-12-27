@@ -126,7 +126,11 @@
       F.player.set(p.fx + .5, y0 + (y1 - y0) * k, p.fy + .5);
       if (k >= 1) { p.moving = false; p.x = p.to.x; p.y = p.to.y; G.x = p.x; G.y = p.y; if (!p.noArrive) arrived(); }
     }
-    if (!p.moving && !busy) {
+    if (F.grinding && !p.moving && !busy) {
+      const d = grindDir();
+      if (d >= 0) { F.player.face(d); G.dir = d; startMove(p.x + DIRS[d][0], p.y + DIRS[d][1]); }
+    }
+    if (!p.moving && !busy && !F.grinding) {
       let d = -1;
       if (C.held('down')) d = 0; else if (C.held('left')) d = 1; else if (C.held('right')) d = 2; else if (C.held('up')) d = 3;
       if (d >= 0) {
@@ -228,10 +232,79 @@
           const tbl = D.ENCOUNTERS[zone.table];
           const grp = tbl[(Math.random() * tbl.length) | 0];
           F.lock++;
-          try { await F.fight(grp, { lvl: zone.lvl || 1, terrain: zone.terrain || map.terrain || 'grass' }); } finally { F.lock--; }
+          try { const res = await F.fight(grp, { lvl: zone.lvl || 1, terrain: zone.terrain || map.terrain || 'grass' }); if (F.grinding) await grindAfter(res); } finally { F.lock--; }
         }
       }
     }
+  }
+
+  // ───── 自動練功 ─────
+  // 在出發點附近來回走動、遇敵後交給副官（自動）作戰；兵力不足時自動用藥，沒藥就停下
+  const GR = { battles: 0, wins: 0, gold: 0, lv: 0, origin: null, last: -1, stopWhy: '' };
+  F.grindAsk = async function () {
+    if (F.grinding) { F.grindStop('停止自動練功。'); return true; }
+    const k = await U.list([{ label: '開始', sub: '在附近走動遇敵，戰鬥交給副官。兵力低於一半會自動用傷藥；沒藥或有人潰散就停下。按任意鍵也可以停止。' }, { label: '取消' }], { title: '自動練功', info: 1 });
+    if (k !== 0) return false;
+    F.grindStart(); return true;
+  };
+  F.grindStart = function () {
+    Object.assign(GR, { battles: 0, wins: 0, gold: G.gold, lv: G.party.reduce((a, id) => a + G.mem[id].lvl, 0), origin: { x: F.pos.x, y: F.pos.y, map: G.map }, last: -1, stopWhy: '' });
+    F.grinding = true; WL.battle.autoplay = true; U.autoAdv = true; F.encSteps = 99;
+    grindBar();
+    const stop = e => { if (e.isTrusted === false) return; if (F.grinding) F.grindStop('停止自動練功。'); };
+    GR.stopL = stop; window.addEventListener('keydown', stop); window.addEventListener('pointerdown', stop);
+  };
+  F.grindStop = function (why) {
+    if (!F.grinding) return;
+    F.grinding = false; WL.battle.autoplay = false; U.autoAdv = false;
+    window.removeEventListener('keydown', GR.stopL); window.removeEventListener('pointerdown', GR.stopL);
+    grindBar();
+    GR.stopWhy = why;
+    // 等目前的動作（戰鬥、對話）結束後再報告
+    const report = async () => {
+      while (F.lock > 0 || U.busy() || WL.mode !== F || F.pos.moving) await new Promise(r => setTimeout(r, 150));
+      const lv = G.party.reduce((a, id) => a + G.mem[id].lvl, 0) - GR.lv;
+      F.lock++;
+      try { await U.narr(`${why}\n戰鬥 ${GR.battles} 場（勝 ${GR.wins}），軍資 ${G.gold - GR.gold >= 0 ? '+' : ''}${G.gold - GR.gold} 金${lv > 0 ? `，共升了 ${lv} 級` : ''}。`); } finally { F.lock--; }
+    };
+    report();
+  };
+  function grindBar() {
+    let b = document.getElementById('grindbar');
+    if (!F.grinding) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'grindbar'; b.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:50;padding:6px 16px;border-radius:6px;background:rgba(28,24,20,.82);border:1px solid #6a5a44;color:#d8c8a8;font-size:15px;pointer-events:none;letter-spacing:1px'; document.body.appendChild(b); }
+    b.textContent = `⚔ 自動練功中　戰鬥 ${GR.battles} 場　軍資 +${Math.max(0, G.gold - GR.gold)}　（按任意鍵停止）`;
+  }
+  function grindDir() {
+    const p = F.pos, o = GR.origin;
+    if (!o || o.map !== G.map) { F.grindStop('離開了練功的地方，停止自動練功。'); return -1; }
+    const ok = d => { const nx = p.x + DIRS[d][0], ny = p.y + DIRS[d][1], c = Wd.cell(F.map, nx, ny);
+      return c && !c.water && !F.blocked(nx, ny, p.x, p.y, 'player') && !onExit(nx, ny) && !onEvent(nx, ny) && Math.abs(nx - o.x) <= 4 && Math.abs(ny - o.y) <= 4; };
+    const cand = [0, 1, 2, 3].filter(ok);
+    if (!cand.length) return -1;
+    if (GR.last >= 0 && cand.includes(GR.last) && Math.random() < .7) return GR.last;
+    const back = [3, 2, 1, 0][GR.last];
+    const pick = cand.length > 1 ? cand.filter(d => d !== back) : cand;
+    return (GR.last = pick[(Math.random() * pick.length) | 0]);
+  }
+  async function grindAfter(res) {
+    GR.battles++; if (res === 'win') GR.wins++;
+    grindBar();
+    if (res === 'lose') { F.grindStop('全軍潰敗，停止自動練功。'); return; }
+    if (G.map !== GR.origin.map) { F.grindStop('停止自動練功。'); return; }
+    const team = G.party.slice(0, 5);
+    // 兵力低於一半：用最小的傷藥補到夠
+    const heals = Object.keys(G.items).filter(i => G.items[i] > 0 && D.ITEMS[i].use === 'heal').sort((a, b) => D.ITEMS[a].val - D.ITEMS[b].val);
+    for (const id of team) {
+      const m = G.mem[id], mx = G.maxT(id);
+      if (m.troops <= 0) continue;
+      while (m.troops < mx * .5) {
+        const it = heals.find(i => G.items[i] > 0); if (!it) break;
+        m.troops = Math.min(mx, m.troops + D.ITEMS[it].val); G.addItem(it, -1);
+      }
+    }
+    if (team.some(id => G.mem[id].troops <= 0)) { F.grindStop('有武將的部隊潰散了，停止自動練功。'); return; }
+    if (team.some(id => G.mem[id].troops < G.maxT(id) * .3)) { F.grindStop('傷藥用完、兵力不足，停止自動練功。請回城休息。'); return; }
   }
 
   F.go = async function (mapId, x, y, dir) {
@@ -338,7 +411,7 @@
       for (;;) {
         hudParty();
         const k = await U.list([
-          { label: '武將', right: '' }, { label: '策略' }, { label: '道具' }, { label: '裝備' }, { label: '陣形', right: D.FORMS[G.form].name }, { label: '出陣順序' }, { label: '軍議', sub: '和同伴商量目前的局勢' }, { label: '軼聞錄', right: WL.tales ? WL.tales.count() + '/' + WL.tales.LIST.length : '', sub: '看過的三國故事與名句' }, { label: '存檔' }, { label: '設定' },
+          { label: '武將', right: '' }, { label: '策略' }, { label: '道具' }, { label: '裝備' }, { label: '陣形', right: D.FORMS[G.form].name }, { label: '出陣順序' }, { label: '自動練功', right: F.grinding ? '進行中' : '', sub: F.map.enc ? '自動在附近走動、遇敵、交給副官作戰' : '這裡不會遇到敵人', disabled: !F.map.enc }, { label: '軍議', sub: '和同伴商量目前的局勢' }, { label: '軼聞錄', right: WL.tales ? WL.tales.count() + '/' + WL.tales.LIST.length : '', sub: '看過的三國故事與名句' }, { label: '存檔' }, { label: '設定' },
         ], { title: `金 ${G.gold}　策略點 ${G.tp}/${G.tpMax()}`, cls: 'mainmenu', start });
         if (k < 0) break;
         start = k;
@@ -348,10 +421,11 @@
         else if (k === 3) await F.menuEquip();
         else if (k === 4) await F.menuForm();
         else if (k === 5) await F.menuOrder();
-        else if (k === 6) { const id = await pickHero('找誰商量？'); if (id && WL.sage) await WL.sage.council(id); }
-        else if (k === 7) { if (WL.tales) await WL.tales.book(); }
-        else if (k === 8) await F.menuSave();
-        else if (k === 9) await F.menuOptions();
+        else if (k === 6) { if (await F.grindAsk()) break; }
+        else if (k === 7) { const id = await pickHero('找誰商量？'); if (id && WL.sage) await WL.sage.council(id); }
+        else if (k === 8) { if (WL.tales) await WL.tales.book(); }
+        else if (k === 9) await F.menuSave();
+        else if (k === 10) await F.menuOptions();
       }
     } finally { U.hud(''); F.lock--; }
   };
