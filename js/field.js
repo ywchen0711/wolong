@@ -144,6 +144,7 @@
       }
       if (C.hit('ok')) { C.eat('ok'); interact(); }
       else if (C.hit('cancel')) { C.eat('cancel'); F.menu(); }
+      else if (C.hit('map')) { C.eat('map'); if (WL.guide) WL.guide.open(); }
     }
     F.player.update(dt, p.moving, C.held('run') ? 1.5 : 1);
     // 站在城門（出口格）上的人先藏起來：看起來像從門裡走出來、走進門裡

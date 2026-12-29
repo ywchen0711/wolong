@@ -74,3 +74,24 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 /* 戰鬥中的名句橫幅 */
 #talebanner { position: fixed; top: 14px; left: 50%; transform: translate(-50%, -8px); max-width: 760px; padding: 8px 16px; background: rgba(24,20,14,.82); border: 1px solid #6e5c3c; border-radius: 4px; color: #e4d8bc; font-size: 15px; line-height: 1.5; opacity: 0; transition: opacity .5s, transform .5s; pointer-events: none; z-index: 40; }
 #talebanner.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* 劇情提示、小地圖、大地圖 */
+#guidehud { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+#guidehud .goal { position: absolute; left: 14px; top: 12px; max-width: min(430px, 56vw); padding: 7px 12px 8px; background: rgba(22,19,15,.78); border: 1px solid #6a5a40; border-radius: 5px; font-size: 15px; line-height: 1.45; color: #e0d4b8; }
+#guidehud .goal b { color: #d4a040; margin-right: 8px; font-size: 14px; }
+#guidehud .goal .st { display: block; margin-top: 3px; font-size: 13px; color: #9ab0c4; }
+#guidehud .mini { position: absolute; right: 14px; top: 12px; padding: 4px; background: rgba(22,19,15,.82); border: 2px solid #7a6a48; border-radius: 6px; pointer-events: auto; cursor: pointer; }
+#guidehud .mini canvas { display: block; border-radius: 3px; }
+#guidehud .mname { position: absolute; left: 50%; top: -2px; transform: translate(-50%, -60%); padding: 0 8px; background: rgba(22,19,15,.9); border: 1px solid #6a5a40; border-radius: 3px; font-size: 13px; color: #d8c8a0; white-space: nowrap; }
+#guidehud .mkey { text-align: center; font-size: 11px; color: rgba(220,206,170,.6); padding-top: 2px; }
+.panel.bigmap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 12px 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 8; }
+.panel.bigmap canvas { display: block; image-rendering: pixelated; border: 1px solid #4a3e2c; }
+.panel.bigmap .bmtop { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.panel.bigmap .bmname { color: #d2b87a; font-size: 18px; letter-spacing: 2px; }
+.panel.bigmap .bmtabs i { font-style: normal; margin-left: 8px; padding: 2px 10px; border: 1px solid #5a4a34; border-radius: 3px; color: #a89a7c; font-size: 14px; cursor: pointer; }
+.panel.bigmap .bmtabs i.on { color: #e8d4a0; background: rgba(160,130,80,.25); border-color: #8a7450; }
+.panel.bigmap .bmgoal { width: 100%; font-size: 15px; color: #e0d4b8; }
+.panel.bigmap .bmgoal b { color: #d4a040; }
+.panel.bigmap .bmgoal small { color: #9ab0c4; font-size: 13px; }
+.panel.bigmap .bmkey { font-size: 12px; color: #9a8e74; }
+@media (max-width: 640px) { #guidehud .goal { font-size: 13px; max-width: 52vw; } }

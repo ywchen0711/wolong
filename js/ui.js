@@ -21,6 +21,7 @@
   };
   function push(o) { stack.push(o); return o; }
   function pop(o) { const i = stack.indexOf(o); if (i >= 0) stack.splice(i, 1); if (o.node && o.node.parentNode) o.node.parentNode.removeChild(o.node); }
+  U.push = push; U.pop = pop;
   U.closeAll = () => { while (stack.length) pop(stack[stack.length - 1]); };
 
   // ───── 對話 ─────

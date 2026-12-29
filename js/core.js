@@ -84,6 +84,7 @@
     if (k === 'z' || k === 'Z' || k === 'Enter' || k === ' ') return 'ok';
     if (k === 'x' || k === 'X' || k === 'Escape' || k === 'Backspace') return 'cancel';
     if (k === 'Shift') return 'run';
+    if (k === 'm' || k === 'M' || k === 'Tab') return 'map';
     return null;
   }
   C.held = k => !!keys[k];
