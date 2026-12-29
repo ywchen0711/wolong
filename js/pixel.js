@@ -144,7 +144,7 @@
   P.FW = 24; P.FH = 32;
   function px(g, x, y, w, h, col) { if (!col) return; g.fillStyle = col; g.fillRect(x, y, w, h); }
 
-  function drawChar(g, L, dir, fr, ox, oy) {
+  function drawChar(g, L, dir, fr, ox, oy, atk) {
     const R = (x, y, w, h, c) => px(g, ox + x, oy + y, w, h, c);
     const skin = L.skin || '#e0b994', hair = L.hair || '#2b2420', robe = L.robe || '#6d6a5c', robeD = P.shade(robe, -.22);
     const trim = L.trim || P.shade(robe, -.35), belt = L.belt || '#4a3a2a', boot = L.boot || '#2e2620', hatC = L.hatC || '#3c3c40';
@@ -155,7 +155,8 @@
     // 武器（在身後的先畫）
     const wpn = L.weapon;
     const weaponBehind = back || (side && (wpn === 'spear' || wpn === 'glaive' || wpn === 'staff'));
-    if (weaponBehind) drawWeapon(R, L, dir, by);
+    if (atk != null) drawStrike(R, L, atk, by, true);
+    else if (weaponBehind) drawWeapon(R, L, dir, by);
     // 腳
     if (side) {
       R(9 + step, 29, 3, 2 + (step > 0 ? 1 : 0), boot); R(13 - step, 29, 3, 2 + (step < 0 ? 1 : 0), boot);
@@ -180,7 +181,8 @@
     R(side ? 8 : 7, 21 + by, side ? 8 : 10, 1, belt);
     if (arm) { if (side) R(10, 14 + by, 5, 3, P.shade(arm, .1)); else { R(5, 14 + by, 4, 3, P.shade(arm, .1)); R(15, 14 + by, 4, 3, P.shade(arm, -.05)); } }
     // 手臂
-    if (side) {
+    if (side && atk != null) { /* 攻擊姿勢的手臂在 drawStrike 裡畫 */ }
+    else if (side) {
       const sw = step;
       R(10 - sw, 16 + by, 3, 7, robeD); R(10 - sw, 23 + by, 2, 2, skin);
     } else {
@@ -208,7 +210,8 @@
     }
     drawBeard(R, L, dir, hy);
     drawHat(R, L, dir, hy, hatC, hair);
-    if (!weaponBehind) drawWeapon(R, L, dir, by);
+    if (atk != null) drawStrike(R, L, atk, by, false);
+    else if (!weaponBehind) drawWeapon(R, L, dir, by);
   }
 
   function drawBeard(R, L, dir, hy) {
@@ -303,6 +306,87 @@
       P.finish(tmp.g, FW, FH);
       g.drawImage(tmp.c, fr * FW, dir * FH);
       if (dir === 1) { g.save(); g.translate((fr + 1) * FW, 2 * FH); g.scale(-1, 1); g.drawImage(tmp.c, 0, 0); g.restore(); }
+    }
+    return (sheetCache[key] = c);
+  };
+
+
+  // ───────── 攻擊姿勢（朝左；0 蓄勢、1 出手、2 收勢）─────────
+  // 每種兵器各有一套揮法；畫布左右各多 8px，讓長兵器伸得出去
+  function seg(R, x0, y0, x1, y1, col, w) {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let i = 0; i <= n; i++) { const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n); R(x, y, w || 1, w || 1, col); }
+  }
+  P.atkKind = function (w) { return w === 'sword' ? 'blade' : w === 'swords' ? 'dual' : w === 'spear' || w === 'staff' ? 'pole' : w === 'glaive' || w === 'axe' ? 'heavy' : w === 'bow' ? 'bow' : w === 'fan' ? 'fan' : 'fist'; };
+  //            [手的位置, 兵器尖端, 兵器尾端]
+  const STRIKE = {
+    blade: [[[15, 11], [20, 3]], [[5, 19], [-6, 21]], [[6, 23], [-1, 30]]],
+    dual: [[[15, 11], [20, 3]], [[5, 19], [-6, 18]], [[6, 22], [-3, 27]]],
+    pole: [[[15, 19], [3, 17], [31, 21]], [[3, 18], [-8, 17], [20, 19]], [[8, 19], [-4, 18], [25, 20]]],
+    heavy: [[[13, 9], [21, 0], [7, 19]], [[6, 17], [-6, 27], [14, 9]], [[7, 22], [-7, 28], [17, 19]]],
+    bow: [[[4, 18], [4, 18]], [[4, 18], [4, 18]], [[5, 20], [5, 20]]],
+    fan: [[[15, 8], [16, 4]], [[3, 16], [-1, 14]], [[5, 21], [2, 22]]],
+    fist: [[[14, 18], [14, 18]], [[2, 17], [2, 17]], [[6, 19], [6, 19]]],
+  };
+  function drawStrike(R, L, k, by, behind) {
+    const kind = P.atkKind(L.weapon), S = STRIKE[kind][k];
+    const wood = '#6e5134', steel = '#9aa0a4', steelD = '#6c7276', robeD = P.shade(L.robe || '#6d6a5c', -.22), skin = L.skin || '#e0b994';
+    const [hx, hy0] = S[0], hy = hy0 + by;
+    // 長兵器、弓在身後先畫；刀劍、拳頭在前面
+    const back = kind === 'pole' || kind === 'heavy' || (kind === 'blade' && k === 0) || (kind === 'dual' && k === 0);
+    if (behind !== back) { if (behind) return; }
+    if (behind) { weapon(); return; }
+    if (!back) weapon();
+    // 手臂：從肩膀拉到手
+    seg(R, 11, 16 + by, hx, hy, robeD, 2);
+    R(hx - 1 + (hx > 11 ? 1 : 0), hy, 2, 2, skin);
+    if (kind === 'bow') { const rx = k === 0 ? 12 : 13; seg(R, 12, 17 + by, rx, 18 + by, robeD, 2); R(rx, 18 + by, 2, 2, skin); }
+    function weapon() {
+      if (kind === 'blade' || kind === 'dual') {
+        const [tx, ty] = S[1];
+        if (kind === 'dual') { const o = k === 1 ? [2, 3] : [2, 2]; seg(R, hx + o[0], hy + o[1], tx + o[0] + 2, ty + by + o[1] + 4, steelD, 2); }
+        seg(R, hx, hy, tx, ty + by, steelD, 2); seg(R, hx, hy, tx, ty + by, steel);
+        R(hx - 1, hy - 1, 3, 2, '#6a5030');
+      } else if (kind === 'pole' || kind === 'heavy') {
+        const [tx, ty] = S[1], [bx, bY] = S[2];
+        seg(R, bx, bY + by, tx, ty + by, wood);
+        const dx = tx - bx, dy = ty - bY, n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n;
+        if (kind === 'pole') {
+          if (L.weapon === 'spear') { seg(R, tx, ty + by, Math.round(tx - ux * 3), Math.round(ty - uy * 3) + by, steel); if (L.tassel) R(Math.round(tx - ux * 4) - 1, Math.round(ty - uy * 4) + by, 2, 2, L.tassel); }
+          else R(tx - 1, ty + by - 1, 2, 2, '#8a7a4a');
+        } else {
+          // 刀頭／斧頭：沿著柄的方向，往外側長出一片
+          // 刃朝外（遠離身體的一側）：偃月刀是細長的彎刃，斧頭是寬短的扇形
+          let px = -uy, py = ux; if (py < 0 || (Math.abs(py) < .3 && px > 0)) { px = -px; py = -py; }
+          const axe = L.weapon === 'axe', len = axe ? 4 : 7;
+          for (let i = 0; i < len; i++) {
+            const wdt = axe ? 3.2 : (i < 2 ? 1.2 : i < 5 ? 2.2 : 1.6);
+            for (let j = 0; j <= wdt; j += .5) R(Math.round(tx - ux * (i + (axe ? 1 : 0)) + px * j), Math.round(ty - uy * (i + (axe ? 1 : 0)) + py * j) + by, 1, 1, j > wdt - .6 ? steel : steelD);
+          }
+          seg(R, tx, ty + by, Math.round(tx - ux * 2), Math.round(ty - uy * 2) + by, steel);
+        }
+      } else if (kind === 'bow') {
+        const x = 3, c = '#5a4028', sc = '#8a8270';
+        R(x, 11 + by, 1, 15, c); R(x + 1, 10 + by, 1, 2, c); R(x + 1, 25 + by, 1, 2, c);
+        if (k === 0) { seg(R, x + 1, 11 + by, 13, 18 + by, sc); seg(R, 13, 18 + by, x + 1, 26 + by, sc); seg(R, 13, 18 + by, -2, 18 + by, '#7a6a50'); R(-3, 17 + by, 2, 3, '#7a7a76'); }
+        else R(x + 2, 12 + by, 1, 13, sc);
+      } else if (kind === 'fan') {
+        const [tx, ty] = S[1], fc = '#c4bba4', fd = '#9a917c';
+        R(tx - 2, ty - 2 + by, 5, 6, fc); R(tx - 3, ty - 1 + by, 1, 4, fc); R(tx - 1, ty - 2 + by, 3, 1, fd); seg(R, tx, ty + 4 + by, hx, hy, wood);
+      }
+    }
+  }
+  P.atkSheet = function (L) {
+    const key = 'atk' + JSON.stringify(L);
+    if (sheetCache[key]) return sheetCache[key];
+    const AW = 40, FH = P.FH, { c, g } = P.canvas(AW * 3, FH * 2);
+    for (let k = 0; k < 3; k++) {
+      const tmp = P.canvas(AW, FH);
+      // 出手時身體前傾 1px、跨步
+      drawChar(tmp.g, L, 1, k === 1 ? 2 : 1, 8 - (k === 1 ? 1 : 0), 0, k);
+      P.finish(tmp.g, AW, FH);
+      g.drawImage(tmp.c, k * AW, 0);
+      g.save(); g.translate((k + 1) * AW, FH); g.scale(-1, 1); g.drawImage(tmp.c, 0, 0); g.restore();
     }
     return (sheetCache[key] = c);
   };

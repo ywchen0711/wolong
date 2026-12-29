@@ -15,12 +15,17 @@
     fire: { g: 'dirt', g2: 'mud', back: ['barrel', 'crate', 'lantern', 'tree'], sky: '#3a2420', fog: '#4a2c22', night: 1, embers: 1 },
     field: { g: 'farm', g2: 'grass', back: ['willow', 'tree', 'reed', 'bush'], sky: '#b8b0a0', fog: '#b4aa98' },
     bridge: { g: 'dirt', g2: 'grass', back: ['willow', 'reed', 'rock', 'pine'], sky: '#9aa8b0', fog: '#a0aab0', river: 1 },
+    shore: { g: 'sand', g2: 'grass', back: ['reed', 'willow', 'reed', 'rock'], sky: '#a8b4b8', fog: '#b0b8b8', river: 1 },
+    river: { g: 'wood', g2: 'wood', back: ['banner', 'reed', 'barrel', 'crate'], sky: '#8e9ca4', fog: '#98a4aa', river: 1 },
+    mist: { g: 'wood', g2: 'wood', back: ['reed', 'reed', 'banner'], sky: '#a4aaa8', fog: '#a8aeac', river: 1, mist: 1 },
+    fleet: { g: 'wood', g2: 'mud', back: ['banner', 'barrel', 'crate', 'firepit'], sky: '#3a2420', fog: '#4a2c22', night: 1, embers: 1, river: 1 },
+    marsh: { g: 'mud', g2: 'marsh', back: ['reed', 'willow', 'reed', 'bush'], sky: '#8c948e', fog: '#949a94' },
   };
 
   function buildStage(tn) {
     const tr = TERRAIN[tn] || TERRAIN.grass;
     const scene = new T.Scene();
-    scene.background = new T.Color(tr.sky); scene.fog = new T.Fog(tr.fog, 14, 34);
+    scene.background = new T.Color(tr.sky); scene.fog = new T.Fog(tr.fog, tr.mist ? 12 : 14, tr.mist ? 30 : 34);
     scene.add(new T.HemisphereLight(tr.embers ? '#d0a080' : tr.night ? '#8a98b0' : '#c8d4d8', tr.embers ? '#4a2a1a' : '#4a4036', tr.embers ? .8 : tr.night ? .62 : .62));
     const sun = new T.DirectionalLight(tr.embers ? '#f0a070' : tr.night ? '#9aa8c8' : '#ffe6c0', tr.embers ? .7 : tr.night ? .55 : .95);
     sun.position.set(-5, 11, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -141,14 +146,16 @@
       const name = e.name + (enemyIds.filter(x => x === eid).length > 1 ? '甲乙丙丁戊'[enemyIds.slice(0, i).filter(x => x === eid).length] : '');
       const troops = Math.round(e.troops * k * (opt.hp || 1));
       const s = { str: e.str + sk, int: e.int + sk, lead: e.lead + sk, agi: e.agi + sk, lvl };
-      units.push(makeUnit('e', { id: eid, name, look: e.look, s, troops, maxT: troops, e, boss: e.boss, armyLook: e.boss ? D.LOOK.cao_s : e.look }, i, enemyIds.length));
+      units.push(makeUnit('e', { id: eid, name, look: e.look, s, troops, maxT: troops, e, boss: e.boss, armyLook: e.army ? D.LOOK[e.army] : e.boss ? D.LOOK.cao_s : e.look }, i, enemyIds.length));
     });
+    for (const u of units) u.startT = u.troops;
     for (const u of units) { scene.add(u.actor.group); for (const s of u.squad) scene.add(s.group); squadVisible(u); if (u.troops <= 0) downPose(u, true); }
     const fx = new FX(scene);
     C.view(scene, cam);
     let camT = 0; const camBase = new T.Vector3(0, 7.4, 16.5), look = new T.Vector3(0, .9, -.4);
     const camGoal = { x: 0, z: 0, zoom: 1 };
     cam.position.set(-6, 7, 14); cam.lookAt(look);
+    HS.freeze = 0; HS.amp = 0;
     const mode = { update(dt) {
       camT += dt;
       const z = camGoal.zoom;
@@ -161,6 +168,9 @@
       cam.position.z += (tz + camBase.z * z - cam.position.z) * Math.min(1, dt * 2.5);
       look.x += (camGoal.x - look.x) * Math.min(1, dt * 3); look.z += (camGoal.z - .4 - look.z) * Math.min(1, dt * 3);
       cam.lookAt(look);
+      if (HS.amp > .002) { cam.position.x += (Math.random() - .5) * HS.amp; cam.position.y += (Math.random() - .5) * HS.amp * .7; HS.amp *= Math.exp(-dt * 9); }
+      // 頓點：命中的瞬間，人物與特效都停住一下
+      if (HS.freeze > 0) { HS.freeze -= dt; dt = 0; }
       C.post.focus = cam.position.distanceTo(look); C.post.range = 3.2; C.post.maxBlur = 5;
       for (const u of units) { u.actor.update(dt, u.walking); if (u.alive !== false) for (const s of u.squad) s.update(dt, u.walking); }
       fx.update(dt);
@@ -259,7 +269,9 @@
       refreshHud(units);
       if (!alive(foes()).length) result = 'win';
       else if (!alive(party()).length) result = 'lose';
+      else if (opt.survive && round >= opt.survive) result = 'win';   // 撐過幾回合就算贏（草船借箭）
     }
+    B.lastLost = units.filter(u => u.side === 'p').reduce((s, u) => s + Math.max(0, (u.startT || 0) - u.troops), 0);
     sync(units);
     B.log = B.log || []; B.log.push({ foes: enemyIds.join(','), result, round, party: units.filter(u => u.side === 'p').map(u => u.id + ':' + Math.round(u.troops) + '/' + u.maxT).join(' ') });
     if (result === 'win') await victory(units, opt);
@@ -346,14 +358,10 @@
     if (a.kind === 'atk') {
       let t = a.t; if (!t || t.troops <= 0) t = rndOf(foesOf(u)); if (!t) return;
       camGoal.x = (u.home.x + t.home.x) / 2 * .5; camGoal.zoom = .82;
-      await lunge(u, t);
       let d = B.attackDmg(u, t), crit = Math.random() < u.s.agi / 700 + (u.boss ? .02 : 0);
       if (crit) d *= 1.8;
       d = Math.max(1, Math.round(d));
-      if (crit) { WL.sfx.crit(); C.flash(.35, .25); fx.text(t, '會心！', '#d8b060', .5); } else WL.sfx.hit();
-      fx.slash(t);
-      await damage(t, d, fx);
-      await back(u);
+      await strike(u, t, d, crit, fx, camGoal);
       camGoal.x = 0; camGoal.zoom = 1;
       return;
     }
@@ -406,11 +414,12 @@
     }
   }
   function heal(t, v, fx) { const before = t.troops; t.troops = Math.min(t.maxT, t.troops + v); fx.text(t, '+' + Math.round(t.troops - before), '#a8c890'); fx.sparkle(t); squadVisible(t); }
-  async function damage(t, d, fx, magic) {
+  async function damage(t, d, fx, magic, quick) {
     t.troops = Math.max(0, t.troops - d);
     fx.text(t, String(d), t.side === 'p' ? '#d89070' : '#e8d8b0');
     shake(t);
     squadVisible(t); refreshHud();
+    if (quick) return;
     await sleep(.35);
     if (t.troops <= 0) {
       downPose(t);
@@ -427,7 +436,7 @@
   function shake(u) {
     const g = u.actor.group, x0 = u.home.x; let i = 0;
     const iv = setInterval(() => { g.position.x = x0 + (i % 2 ? .08 : -.08); if (++i > 6) { clearInterval(iv); g.position.x = x0; } }, 40);
-    u.actor.mesh.material.emissive = new T.Color('#5a2a1a'); setTimeout(() => u.actor.mesh.material.emissive.set('#000'), 160);
+    u.actor.mesh.material.emissive.set('#6a2a1a'); setTimeout(() => u.actor.mesh.material.emissive.set('#000'), 200);
   }
   async function lunge(u, t) {
     const g = u.actor.group, dir = t.home.x > u.home.x ? 1 : -1;
@@ -438,6 +447,114 @@
     // 小兵也衝一下
     u.squad.forEach(s => { C.tween(s.group.position, 'x', s.group.position.x + dir * .8, .15).then(() => C.tween(s.group.position, 'x', u.home.x + s.off.x, .25)); });
     await C.tween(g.position, 'y', .25, .08); await C.tween(g.position, 'y', 0, .08);
+  }
+
+  // ───── 普通攻擊的動作 ─────
+  // 依兵器決定基本招式，名將另有專屬招式；每一擊命中時「頓」一下（hit-stop）＋鏡頭震動＋擊退
+  const HS = { freeze: 0, amp: 0 };
+  const MOVE_OF = { zhaoyun: 'combo', zhangfei: 'leap', guanyu: 'cleave', liubei: 'dual', zhuge: 'fan', ganning: 'combo', huanggai: 'cleave', zhouyu: 'slash', xuchu: 'leap', zhangliao: 'combo', xuhuang: 'cleave', shenlie: 'thrust' };
+  const KIND_MOVE = { blade: 'slash', dual: 'dual', pole: 'thrust', heavy: 'cleave', bow: 'shoot', fan: 'fan', fist: 'jab' };
+  function moveOf(u) {
+    const id = u.id || '';
+    if (MOVE_OF[id]) return MOVE_OF[id];
+    return KIND_MOVE[P.atkKind(u.actor.look.weapon)] || 'jab';
+  }
+  const ease = { out: x => 1 - (1 - x) * (1 - x) * (1 - x), in: x => x * x * x, io: x => x < .5 ? 2 * x * x : 1 - 2 * (1 - x) * (1 - x) };
+  function stop(sec, amp) { HS.freeze = Math.max(HS.freeze, sec); HS.amp = Math.max(HS.amp, amp); }
+  function knock(t, dir, dist) {
+    const g = t.actor.group, x0 = t.home.x;
+    C.tween(g.position, 'x', x0 + dir * dist, .1, ease.out).then(() => C.tween(g.position, 'x', x0, .28, ease.io));
+  }
+  // 一擊命中：頓點、震動、閃白、擊退、數字
+  async function impact(u, t, d, fx, o) {
+    const dir = t.home.x > u.home.x ? 1 : -1;
+    o = o || {};
+    if (o.crit) { WL.sfx.crit(); C.flash(.4, .3); fx.text(t, '會心！', '#d8b060', .5); } else WL.sfx.hit();
+    fx.slash(t); if (o.heavy || o.crit) fx.slash(t);
+    if (o.arc) fx.swish(t, dir, o.arc);
+    stop(o.stop || .09, o.shake || .12);
+    t.actor.mesh.material.emissive.set('#7a3a22');
+    await sleep(o.stop || .09);
+    t.actor.mesh.material.emissive.set('#000');
+    knock(t, dir, o.knock || .25);
+    for (const s of t.squad) C.tween(s.group.position, 'x', s.group.position.x + dir * (o.knock || .25) * .6, .1, ease.out).then(() => C.tween(s.group.position, 'x', t.home.x + s.off.x, .3, ease.io));
+    await damage(t, d, fx, false, true);
+  }
+  async function strike(u, t, d, crit, fx, camGoal) {
+    const A = u.actor, g = A.group, dir = t.home.x > u.home.x ? 1 : -1, mv = moveOf(u);
+    const near = t.home.x - dir * (mv === 'thrust' || mv === 'combo' ? 1.55 : 1.25);
+    const sq = (sx, sy, dur) => Promise.all([C.tween(A.mesh.scale, 'x', sx, dur), C.tween(A.mesh.scale, 'y', sy, dur)]);
+    const dash = async (x, dur, e) => { u.walking = false; await Promise.all([C.tween(g.position, 'x', x, dur, e || ease.out), C.tween(g.position, 'z', t.home.z, dur, e || ease.out)]); };
+    const pose = k => { A.pose(k); if (A.atk) A.atk.scale.copy(A.mesh.scale); };
+    const hold = s => sleep(s);
+    const squadRush = () => u.squad.forEach(s => { C.tween(s.group.position, 'x', s.group.position.x + dir * .9, .14, ease.out).then(() => C.tween(s.group.position, 'x', u.home.x + s.off.x, .3)); });
+    const split = n => { const a = []; let left = d; for (let i = 0; i < n; i++) { const v = i === n - 1 ? left : Math.max(1, Math.round(d * (i === n - 1 ? 1 : (n === 3 ? [.25, .3][i] : .45)))); a.push(v); left -= v; } return a; };
+    A.dir = dir > 0 ? 2 : 1;
+    try {
+      if (mv === 'shoot' || mv === 'fan') {
+        // 遠距離：原地出手
+        pose(0); await sq(.94, 1.05, .1); await hold(mv === 'shoot' ? .28 : .2);
+        pose(1); sq(1.05, .96, .06);
+        if (mv === 'shoot') { await fx.arrowShot(u, t, .2); }
+        else { fx.gust(u, t); await sleep(.22); }
+        await impact(u, t, d, fx, { crit, stop: .08, shake: .08, knock: .2 });
+        pose(2); await sq(1, 1, .12); await hold(.18);
+        return;
+      }
+      if (mv === 'leap') {
+        // 張飛：蹲低蓄力 → 高高跳起 → 由上往下刺落，重頓
+        pose(0); await sq(1.12, .84, .12); await hold(.12);
+        sq(.92, 1.1, .1);
+        const x0 = g.position.x, up = (async () => { await C.tween(g.position, 'y', 1.5, .2, ease.out); await C.tween(g.position, 'y', 0, .14, ease.in); })();
+        await Promise.all([dash(near, .34, x => x), up]);
+        pose(1); sq(1.15, .86, .05); squadRush();
+        await impact(u, t, d, fx, { crit, heavy: 1, stop: .16, shake: .38, knock: .5, arc: 'down' });
+        pose(2); await sq(1, 1, .14); await hold(.2);
+      } else if (mv === 'cleave') {
+        // 關羽：高舉大刀，停一拍，一刀劈下，最重的頓點
+        pose(0); await sq(.96, 1.06, .14); A.mesh.material.emissive.set('#2a1e10'); await hold(.26); A.mesh.material.emissive.set('#000');
+        await dash(near, .13, ease.in);
+        pose(1); sq(1.12, .9, .05); squadRush();
+        await impact(u, t, d, fx, { crit, heavy: 1, stop: .18, shake: .42, knock: .6, arc: 'down' });
+        pose(2); await sq(1, 1, .16); await hold(.26);
+      } else if (mv === 'combo') {
+        // 趙雲：衝刺，連刺三槍，最後一槍最重
+        pose(0); await hold(.1);
+        await dash(near, .16, ease.out); squadRush();
+        const hits = split(3);
+        for (let i = 0; i < 3; i++) {
+          pose(1); sq(1.08, .95, .04);
+          await impact(u, t, hits[i], fx, { crit: crit && i === 2, heavy: i === 2, stop: i === 2 ? .14 : .05, shake: i === 2 ? .3 : .1, knock: i === 2 ? .45 : .12, arc: 'thrust' });
+          if (i < 2) { pose(0); await sq(1, 1, .05); await hold(.05); }
+        }
+        pose(2); await sq(1, 1, .12); await hold(.18);
+      } else if (mv === 'dual') {
+        // 劉備：雙劍，左一劍右一劍
+        pose(0); await hold(.12);
+        await dash(near, .16); squadRush();
+        const hits = split(2);
+        pose(1); await impact(u, t, hits[0], fx, { stop: .07, shake: .12, knock: .15, arc: 'up' });
+        pose(2); await hold(.06);
+        pose(1); sq(1.08, .94, .04); await impact(u, t, hits[1], fx, { crit, stop: .12, shake: .22, knock: .35, arc: 'down' });
+        pose(2); await sq(1, 1, .12); await hold(.18);
+      } else {
+        // slash／thrust／jab：蓄勢 → 突進 → 出手頓點 → 收勢
+        const heavy = mv !== 'jab';
+        pose(0); await sq(.95, 1.04, .1); await hold(mv === 'thrust' ? .16 : .12);
+        await dash(near, mv === 'thrust' ? .12 : .15, ease.in);
+        pose(1); sq(1.08, .94, .04); squadRush();
+        await impact(u, t, d, fx, { crit, stop: heavy ? .11 : .07, shake: heavy ? .22 : .12, knock: mv === 'thrust' ? .4 : .3, arc: mv === 'thrust' ? 'thrust' : mv === 'slash' ? 'down' : null });
+        pose(2); await sq(1, 1, .12); await hold(.18);
+      }
+    } finally {
+      pose(null); A.mesh.scale.set(1, 1, 1);
+    }
+    await back(u);
+    A.dir = u.side === 'p' ? 1 : 2; A.setFrame();
+    if (t.troops <= 0) {
+      downPose(t);
+      await U.say(null, t.side === 'p' ? `${t.name} 的部隊潰散了！` : `${t.name} 潰敗！`, null, { narr: 1 });
+    } else await sleep(.12);
   }
   async function back(u) {
     const g = u.actor.group; u.walking = true;
@@ -539,7 +656,36 @@
       }
       setTimeout(() => this.slash(t), 300);
     }
-    slash(t) { const p = t.actor.group.position; this.burst({ x: p.x, y: .6, z: p.z }, 12, ['#c8b898', '#a89070'], { spread: .5, vy: .6, life: .4 }); }
+    // 單枝箭從射手飛向目標
+    arrowShot(u, t, dur) {
+      const a = u.actor.group.position, b = t.actor.group.position;
+      const m = new T.Mesh(new T.BoxGeometry(.55, .035, .035), new T.MeshBasicMaterial({ color: '#4a3a2a' }));
+      m.position.set(a.x, .75, a.z); this.scene.add(m);
+      const v = new T.Vector3((b.x - a.x) / dur, 0, (b.z - a.z) / dur); m.rotation.y = -Math.atan2(v.z, v.x);
+      this.list.push({ s: m, v, life: dur, t: 0, mesh: 1 });
+      return sleep(dur);
+    }
+    // 羽扇一揮：一道米灰色的風往前推
+    gust(u, t) {
+      const a = u.actor.group.position, b = t.actor.group.position, dir = b.x > a.x ? 1 : -1;
+      for (let i = 0; i < 22; i++) {
+        const s = this.sprite(['#b8b0a0', '#a09a8a', '#c4bca8'][i % 3], rnd(.12, .28), false);
+        s.position.set(a.x + dir * rnd(.3, .9), rnd(.3, 1.3), a.z + rnd(-.4, .4));
+        this.list.push({ s, v: new T.Vector3(dir * rnd(9, 14), rnd(-.4, .4), (b.z - a.z) * 4), life: rnd(.3, .45), t: 0 });
+      }
+    }
+    // 刀光：命中時沿著揮刀方向劃出一道弧
+    swish(t, dir, kind) {
+      const p = t.actor.group.position, n = 9;
+      for (let i = 0; i < n; i++) {
+        const k = i / (n - 1), ang = kind === 'down' ? (-.9 + k * 1.8) : kind === 'thrust' ? 0 : (.9 - k * 1.8);
+        const s = this.sprite(i % 2 ? '#bcb098' : '#a09478', .22 - Math.abs(k - .5) * .14, false);
+        const r = kind === 'thrust' ? 0 : .7;
+        s.position.set(p.x - dir * (kind === 'thrust' ? .9 - k * 1.4 : Math.cos(ang) * r * .4), .75 + Math.sin(ang) * r, p.z + .3);
+        this.list.push({ s, v: new T.Vector3(dir * .6, 0, 0), life: .18 + k * .08, t: 0 });
+      }
+    }
+    slash(t) { const p = t.actor.group.position; this.burst({ x: p.x, y: .6, z: p.z }, 12, ['#b0a080', '#8a7a60', '#9a6a50'], { spread: .5, vy: .6, life: .4, add: false }); }
     sparkle(t) { const p = t.actor.group.position; this.burst(p, 18, ['#9ab88a', '#b8c890', '#8aa880'], { vy: .7, spread: 1.2 }); }
     cast(u) { const p = u.actor.group.position; this.burst({ x: p.x, y: 1.5, z: p.z }, 14, ['#b8a070', '#9a8a60'], { vy: .5, spread: .6, life: .6 }); }
     ring(t, col) {

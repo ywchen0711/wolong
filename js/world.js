@@ -86,7 +86,7 @@
       const tex = P.tex(sheet); tex.repeat.set(1 / 3, 1 / 4);
       this.tex = tex;
       const sc = (opt.scale || 1) * (look.big ? 1.15 : 1);
-      const w = 24 / 16 * .8 * sc, h = 32 / 16 * .8 * sc;
+      const w = 24 / 16 * .8 * sc, h = 32 / 16 * .8 * sc; this.sc = sc;
       const g = new T.PlaneGeometry(w, h); g.translate(0, h / 2 - .04, 0); Wd.tiltNormals(g);
       this.mesh = new T.Mesh(g, new T.MeshLambertMaterial({ map: tex, alphaTest: .5, side: T.DoubleSide }));
       this.mesh.castShadow = true;
@@ -97,6 +97,24 @@
       this.setFrame();
     }
     setFrame() { const row = this.dir; this.tex.offset.set(this.fr / 3, 1 - (row + 1) / 4); }
+    // 攻擊姿勢：k = 0 蓄勢、1 出手、2 收勢；null 回到一般姿勢（攻擊用的畫布較寬，另開一片）
+    pose(k) {
+      if (k == null) { if (this.atk) this.atk.visible = false; this.mesh.visible = true; this.posing = null; return; }
+      if (!this.atk) {
+        const tex = P.tex(P.atkSheet(this.look)); tex.repeat.set(1 / 3, 1 / 2); this.atkTex = tex;
+        const w = 40 / 16 * .8 * this.sc, h = this.h;
+        const g = new T.PlaneGeometry(w, h); g.translate(0, h / 2 - .04, 0); Wd.tiltNormals(g);
+        this.atk = new T.Mesh(g, new T.MeshLambertMaterial({ map: tex, alphaTest: .5, side: T.DoubleSide }));
+        this.atk.castShadow = true;
+        this.atk.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: tex, alphaTest: .5 });
+        this.atk.material.emissive = this.mesh.material.emissive;
+        this.group.add(this.atk);
+      }
+      this.posing = k;
+      this.atk.rotation.copy(this.mesh.rotation); this.atk.scale.copy(this.mesh.scale);
+      this.atkTex.offset.set(k / 3, this.dir === 2 ? 0 : .5);
+      this.atk.visible = true; this.mesh.visible = false;
+    }
     face(d) { this.dir = d; this.setFrame(); }
     update(dt, moving, speed) {
       if (moving) { this.animT += dt * (speed || 1) * 7; const s = Math.floor(this.animT) % 4; this.fr = s === 1 ? 1 : s === 3 ? 2 : 0; }
@@ -331,6 +349,26 @@
       const cap = new T.Mesh(new T.BoxGeometry(w + .3, .12, 1.4), new T.MeshLambertMaterial({ map: P.roofTex(pr.roof || 'tile') })); cap.position.set(w / 2, 1.71, .5); grp.add(cap);
       grp.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
       grp.position.set(pr.x, hb, pr.y); scene.add(grp);
+    } else if (pr.t === 'ship') {
+      // 戰船：船身、甲板、桅杆、帆（顏色壓暗）。rot：0＝船頭朝東；burn：燒焦的船；chain：船尾有鐵鍊
+      const len = pr.len || 4, wid = pr.wid || 1.3, grp = new T.Group();
+      const wood = new T.MeshLambertMaterial({ map: P.tileTex('wood', 0), color: pr.burn ? '#4a3a30' : '#a08a70' }), dark = new T.MeshLambertMaterial({ color: pr.burn ? '#2a2420' : '#4a3626' });
+      const hull = new T.Mesh(new T.BoxGeometry(len, .5, wid), wood); hull.position.y = .05; grp.add(hull);
+      const bow = new T.Mesh(new T.CylinderGeometry(0, wid * .5, .9, 4, 1), wood); bow.rotation.z = -Math.PI / 2; bow.rotation.x = Math.PI / 4; bow.scale.set(1, 1, .72); bow.position.set(len / 2 + .42, .08, 0); grp.add(bow);
+      const rail = new T.Mesh(new T.BoxGeometry(len, .14, wid + .08), dark); rail.position.y = .34; grp.add(rail);
+      const deck = new T.Mesh(new T.BoxGeometry(len - .2, .06, wid - .16), new T.MeshLambertMaterial({ map: P.tileTex('wood', 1), color: pr.burn ? '#3a302a' : '#b8a080' })); deck.position.y = .38; grp.add(deck);
+      if (len >= 3) { const cab = new T.Mesh(new T.BoxGeometry(len * .3, .55, wid * .7), new T.MeshLambertMaterial({ map: P.wallTex('log'), color: pr.burn ? '#3a302a' : '#fff' })); cab.position.set(-len * .28, .66, 0); grp.add(cab);
+        const cr = new T.Mesh(new T.BoxGeometry(len * .34, .08, wid * .8), dark); cr.position.set(-len * .28, .97, 0); grp.add(cr); }
+      const mastH = pr.burn ? 1.4 : 2.6, mast = new T.Mesh(new T.CylinderGeometry(.05, .06, mastH, 6), dark); mast.position.set(len * .08, .38 + mastH / 2, 0); grp.add(mast);
+      if (!pr.burn) { const sail = new T.Mesh(new T.PlaneGeometry(.08, 1.6), new T.MeshLambertMaterial({ color: pr.sail || '#8a7c62', side: T.DoubleSide }));
+        const sg = new T.Mesh(new T.BoxGeometry(.06, 1.5, wid * 1.05), new T.MeshLambertMaterial({ color: pr.sail || '#8a7c62' })); sg.position.set(len * .08 + .06, 1.65, 0); grp.add(sg); void sail;
+        for (let k = 0; k < 4; k++) { const b = new T.Mesh(new T.BoxGeometry(.07, .03, wid * 1.08), dark); b.position.set(len * .08 + .07, 1.0 + k * .42, 0); grp.add(b); }
+        if (pr.flag) { const fl = new T.Mesh(new T.BoxGeometry(.03, .3, .45), new T.MeshLambertMaterial({ color: pr.flag })); fl.position.set(len * .08, .38 + mastH + .1, .22); grp.add(fl); } }
+      if (pr.straw) for (let k = 0; k < 7; k++) { const s = new T.Mesh(new T.CylinderGeometry(.16, .2, .55, 6), new T.MeshLambertMaterial({ color: k % 2 ? '#8a7a48' : '#9a8a54' })); s.position.set(-len / 2 + .5 + k * (len - 1) / 6, .55, (k % 2 ? 1 : -1) * wid * .38); grp.add(s); }
+      if (pr.chain) { const ch = new T.Mesh(new T.BoxGeometry(.9, .06, .06), new T.MeshLambertMaterial({ color: '#3a3a3c' })); ch.position.set(-len / 2 - .45, .3, 0); grp.add(ch); }
+      grp.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+      grp.rotation.y = -(pr.rot || 0) * Math.PI / 2;
+      grp.position.set(pr.x + .5, -.25, pr.y + .5); scene.add(grp);
     } else if (pr.t === 'npcmark') {
       // 無
     }

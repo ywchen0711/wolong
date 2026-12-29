@@ -197,7 +197,7 @@
       events: [
         { id: 'fan', x: 26, y: 14, run: async () => { if (!flag('xy_meet')) await narr('樊城：劉表麾下的城池，與新野互為唇齒。'); await townMenu('樊城', 'xinye_items'); F().teleport(26, 13, 3); } },
         { id: 'xiang', x: 22, y: 20, run: sceneXiangyang },
-        { id: 'jx', x: 44, y: 32, run: async () => { if (flag('cb_done')) { if (!flag('jx_end')) await sceneEnding(); else await townMenu('江夏', 'jiangxia'); F().teleport(44, 31, 3); } } },
+        { id: 'jx', x: 44, y: 32, run: async () => { if (flag('cb_done')) { if (!flag('jx_end')) await sceneEnding(); else if (WL.ch2) { await WL.ch2.fromJiangxia(); return; } else await townMenu('江夏', 'jiangxia'); F().teleport(44, 31, 3); } } },
         { id: 'bridge1', x: 26, y: 15, w: 2, run: async () => { if (!flag('xy_fire')) { await narr('漢水渡口。對岸是襄陽的地界。'); } } },
       ],
     });

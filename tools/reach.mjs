@@ -25,6 +25,8 @@ const res = await page.evaluate(() => {
   const entries = {};
   for (const id in M) for (const e of M[id].exits || []) if (e.to && M[e.to]) (entries[e.to] = entries[e.to] || []).push([e.tx, e.ty, id]);
   entries.longzhong = (entries.longzhong || []).concat([[12, 6, 'start']]);
+  // 第二章：由劇情進入的地圖
+  entries.jiangdong = (entries.jiangdong || []).concat([[6, 25, 'script'], [44, 20, 'script'], [8, 12, 'ferry']]); entries.huarong = [[1, 7, 'script']];
   for (const id in M) {
     const m = M[id]; if (!m.rows) continue;
     F.map = m; F.pos = { x: -9, y: -9 };
