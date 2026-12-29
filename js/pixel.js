@@ -412,7 +412,7 @@
     // 瀏海
     if (L.hat !== 'bald' && L.hat !== 'helmet' && L.hat !== 'hood') { ell(g, 24, 13, 11, 5, hair); R(13, 13, 3, 7, hair); R(33, 13, 2, 7, hair); }
     // 眉眼
-    const eye = L.eye || '#231c18', brow = P.shade(hair, .08), stern = L.stern;
+    const eye = L.eye || '#231c18', brow = L.brow || P.shade(hair, .08), stern = L.stern;
     R(16, 20 + (stern ? 0 : 1), 6, 1, brow); R(27, 20 + (stern ? 0 : 1), 6, 1, brow); if (stern) { R(20, 21, 2, 1, brow); R(27, 21, 2, 1, brow); }
     R(17, 23, 5, 1, eye); R(27, 23, 5, 1, eye); R(18, 24, 3, 2, eye); R(28, 24, 3, 2, eye); R(19, 24, 1, 1, P.mix(eye, skin, .5)); R(29, 24, 1, 1, P.mix(eye, skin, .5));
     if (L.patch) { R(26, 21, 8, 6, '#18140f'); R(12, 19, 24, 1, '#2a221a'); }

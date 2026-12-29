@@ -66,7 +66,12 @@
     if (!f('c2_escape')) return ['周瑜為東風之事急病倒下。', '孔明在南屏山築七星壇借東風。'];
     if (!f('c2_wulin')) return ['東南風起，黃蓋火燒赤壁，曹軍大敗。', '劉備軍渡江到烏林截擊曹操。'];
     if (!f('c2_end')) return ['曹操敗走華容道，關羽在那裡埋伏。', '回夏口。'];
-    return ['赤壁大勝，天下三分之勢已成，第二章告一段落。', '準備南取荊南四郡。'];
+    if (!f('c3_maliang')) return ['赤壁大勝，孔明趁周瑜與曹仁相持，先取了南郡；劉備移駐油江口。', '準備南取荊南四郡。'];
+    if (!f('c3_lingling')) return ['馬良獻策：南征武陵、長沙、桂陽、零陵四郡。', '先取最近的零陵，太守劉度、上將邢道榮。'];
+    if (!(f('c3_guiyang') && f('c3_wuling'))) return ['零陵已降。', '趙雲取桂陽，張飛取武陵。'];
+    if (!f('c3_changsha')) return ['桂陽、武陵已平。', '關羽往長沙，長沙有老將黃忠。'];
+    if (!f('c3_end')) return ['黃忠、魏延歸降，荊南四郡盡歸劉備。', '回油江口。'];
+    return ['劉備據有荊南四郡；劉琦病逝，東吳派魯肅來提親。', '孔明看穿是美人計，卻要劉備放心前往。'];
   };
   const name = id => (D.HEROES[id] && D.HEROES[id].name) || (D.ENEMIES[id] && D.ENEMIES[id].name) || id;
   S.card = function (id) {

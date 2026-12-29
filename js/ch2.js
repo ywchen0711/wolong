@@ -158,6 +158,7 @@
   async function sceneXiakou() {
     const f = F();
     if (flag('c2_huarong') && !flag('c2_end')) return sceneEnding();
+    if (flag('c2_end') && WL.ch3) return WL.ch3.fromXiakou();
     const opts = [{ label: '進城（住宿・商店）' }, { label: '乘船回江夏（荊州）', disabled: !flag('c2_escape') && !flag('c2_end'), sub: flag('c2_escape') ? '' : '現在正在江東，不能回去' }, { label: '離開' }];
     const k = await U.list(opts, { title: '夏口', info: 1 });
     if (k === 0) { await WL.story.townMenu('夏口', 'xiakou'); f.teleport(6, 25, 0); }

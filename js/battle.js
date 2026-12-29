@@ -264,6 +264,7 @@
         const r = await doAct(a, units, fx, opt, camGoal);
         if (r === 'escape') { sync(units); fx.dispose(); return 'run'; }
       }
+      for (const u of units) if (u.troops <= 0 && u.alive !== false) downPose(u);
       // 回合結束：狀態遞減
       for (const u of units) { for (const k in u.buff) if (u.buff[k] > 0) u.buff[k]--; if (u.confused > 0) u.confused--; }
       refreshHud(units);
@@ -499,9 +500,7 @@
         else { fx.gust(u, t); await sleep(.22); }
         await impact(u, t, d, fx, { crit, stop: .08, shake: .08, knock: .2 });
         pose(2); await sq(1, 1, .12); await hold(.18);
-        return;
-      }
-      if (mv === 'leap') {
+      } else if (mv === 'leap') {
         // 張飛：蹲低蓄力 → 高高跳起 → 由上往下刺落，重頓
         pose(0); await sq(1.12, .84, .12); await hold(.12);
         sq(.92, 1.1, .1);
@@ -549,7 +548,7 @@
     } finally {
       pose(null); A.mesh.scale.set(1, 1, 1);
     }
-    await back(u);
+    if (mv !== 'shoot' && mv !== 'fan') await back(u);
     A.dir = u.side === 'p' ? 1 : 2; A.setFrame();
     if (t.troops <= 0) {
       downPose(t);

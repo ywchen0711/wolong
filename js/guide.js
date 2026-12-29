@@ -44,20 +44,33 @@
     }
     if (!f('c2_huarong')) return { t: '操控關羽，在華容道上往東走。', map: 'huarong', x: 22, y: 7 };
     if (!f('c2_end')) return { t: '回到夏口。', map: 'xiakou', x: 6, y: 24 };
-    return { t: '第二章完。可以在長江、荊州各地練功，夏口與柴桑城中有商店與客棧。', map: null };
+    // ───── 第三章　荊南
+    if (!f('c3_start')) return { t: '第三章：回夏口，選「前往油江口（荊南）」。', map: 'xiakou', x: 6, y: 24 };
+    if (!f('c3_maliang')) return { t: '到油江口的中軍帳與主公議事。', map: 'youjiang', x: 15, y: 10 };
+    if (!f('c3_lingling')) return { t: '取零陵：往荊南西南方的零陵城。', map: 'lingling', x: 14, y: 30 };
+    if (!f('c3_guiyang')) return { t: '取桂陽：湘江東南的桂陽城（武陵在西邊，也要拿下）。', map: 'guiyang', x: 40, y: 30 };
+    if (!f('c3_wuling')) return { t: '取武陵：荊南西邊、山裡的武陵城。', map: 'wuling', x: 6, y: 15 };
+    if (!f('c3_changsha')) return { t: '取長沙：過湘江的橋，往東北的長沙城。', map: 'changsha', x: 40, y: 12 };
+    if (!f('c3_end')) return { t: '荊南四郡已平！回油江口的中軍帳。', map: 'youjiang', x: 15, y: 10 };
+    return { t: '第三章完。可以在荊南、長江、荊州各地練功；四郡城中都有商店與客棧。', map: null };
   };
   Q.side = function () {
     if (G.map === 'xinye' && !f('sl_join') && !f('xy_fire')) return { t: '支線：客棧旁有個帶著妹妹的青年，好像有話想說。', map: 'xinye', x: 6, y: 20 };
+    if (G.map === 'jingnan' && f('c3_lingling') && !f('c3_miasma')) return { t: '支線：荊南中部的山腳下，有個被霧氣籠罩的村子。', map: 'jingnan', x: 24, y: 23 };
     if (G.map === 'sanjiang' && !f('c2_spar') && f('c2_jianggan') && !f('c2_escape')) return { t: '支線：營中那個身上掛鈴鐺的將領，好像看孔明不順眼。', map: 'sanjiang', x: 25, y: 11 };
     return null;
   };
   // 把目標換成「在目前這張地圖上要往哪走」：同一張圖就是目標本身；在世界地圖上是那座城；在別的地方是出口
   const CH2 = ['jiangdong', 'chaisang', 'sanjiang', 'nanping', 'wulin', 'huarong', 'xiakou'];
   const W2 = () => (WL.ch2 && WL.ch2.WPOS2) || {};
+  const CH3 = ['jingnan', 'youjiang', 'lingling', 'guiyang', 'wuling', 'changsha'];
+  const W3 = () => (WL.ch3 && WL.ch3.WPOS3) || {};
   function where(goal, mapId, map) {
     if (!goal || !goal.map || !map) return null;
     if (goal.map === mapId) return { x: goal.x, y: goal.y };
-    if (mapId === 'world') { if (CH2.includes(goal.map)) return { x: 44, y: 32 }; const p = WPOS[goal.map]; return p ? { x: p[0], y: p[1] } : null; }
+    if (mapId === 'world') { if (CH2.includes(goal.map) || CH3.includes(goal.map)) return { x: 44, y: 32 }; const p = WPOS[goal.map]; return p ? { x: p[0], y: p[1] } : null; }
+    if (mapId === 'jingnan') { if (!CH3.includes(goal.map)) return { x: 14, y: 3 }; const p = W3()[goal.map]; return p ? { x: p[0], y: p[1] } : null; }
+    if (mapId === 'jiangdong' && CH3.includes(goal.map)) return { x: 6, y: 24 };
     if (mapId === 'jiangdong') { if (!CH2.includes(goal.map)) return { x: 6, y: 24 }; const p = W2()[goal.map]; return p ? { x: p[0], y: p[1] } : null; }
     const ex = (map.exits || [])[0]; if (!ex) return null;
     return { x: ex.x + Math.floor((ex.w || 1) / 2), y: ex.y + Math.floor((ex.h || 1) / 2), exit: 1 };
@@ -113,7 +126,7 @@
     if (here) {
       for (const n of F.npcs || []) { if (!n.a || !n.a.group.visible) continue; g.fillStyle = n.def.ghost ? 'rgba(170,150,120,.6)' : '#b8a888'; g.beginPath(); g.arc((n.x + .5 - ox) * s, (n.y + .5 - oy) * s, Math.max(1.5, s * 0.32), 0, 7); g.fill(); }
     }
-    const LBL = map.id === 'world' ? WPOS : map.id === 'jiangdong' ? { xiakou: [6, 24, '夏口'], chaisang: [48, 26, '柴桑'], sanjiang: [30, 21, '三江口'], nanping: [22, 27, '南屏山'], wulin: [26, 9, '烏林'], huarong: [8, 5, '華容道'], chibi: [36, 11, '赤壁'] } : null;
+    const LBL = map.id === 'world' ? WPOS : map.id === 'jingnan' ? { youjiang: [14, 5, '油江口'], wuling: [6, 15, '武陵'], changsha: [40, 12, '長沙'], lingling: [14, 30, '零陵'], guiyang: [40, 30, '桂陽'], zq: [24, 23, '瘴氣村'], dt: [24, 9, '洞庭湖'] } : map.id === 'jiangdong' ? { xiakou: [6, 24, '夏口'], chaisang: [48, 26, '柴桑'], sanjiang: [30, 21, '三江口'], nanping: [22, 27, '南屏山'], wulin: [26, 9, '烏林'], huarong: [8, 5, '華容道'], chibi: [36, 11, '赤壁'] } : null;
     if (opt.labels && LBL) {
       g.font = `bold ${Math.max(11, s * 1.25)}px "Noto Serif TC", serif`; g.textAlign = 'center'; g.textBaseline = 'bottom';
       for (const [, [x, y, name]] of Object.entries(LBL)) { const px = (x + .5 - ox) * s, py = (y - 1 - oy) * s; g.lineWidth = 3; g.strokeStyle = 'rgba(16,12,8,.85)'; g.strokeText(name, px, py); g.fillStyle = '#e0d0a8'; g.fillText(name, px, py); }
@@ -128,6 +141,7 @@
     if (here) me = { x: F.pos.fx, y: F.pos.fy, dir: G.dir };
     else if (map.id === 'world') { const p = WPOS[WL.G.map === 'xinye_night' ? 'xinye' : WL.G.map]; if (p) me = { x: p[0], y: p[1], dir: 0 }; }
     else if (map.id === 'jiangdong') { const p = W2()[WL.G.map]; if (p) me = { x: p[0], y: p[1], dir: 0 }; }
+    else if (map.id === 'jingnan') { const p = W3()[WL.G.map]; if (p) me = { x: p[0], y: p[1], dir: 0 }; }
     if (me) { const px = (me.x + .5 - ox) * s, py = (me.y + .5 - oy) * s, r = Math.max(3.5, s * 0.6); g.fillStyle = ME; g.strokeStyle = '#1c1410'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); g.stroke();
       const a = [Math.PI / 2, Math.PI, 0, -Math.PI / 2][me.dir || 0]; g.beginPath(); g.moveTo(px + Math.cos(a) * r * 1.9, py + Math.sin(a) * r * 1.9); g.lineTo(px + Math.cos(a + 2.4) * r, py + Math.sin(a + 2.4) * r); g.lineTo(px + Math.cos(a - 2.4) * r, py + Math.sin(a - 2.4) * r); g.closePath(); g.fill(); g.stroke(); }
     return gw;
@@ -174,7 +188,7 @@
   // ───── 大地圖
   Q.open = function () {
     const F = WL.field; if (!F.map) return;
-    const views = [F.map], big = CH2.includes(F.map.id) || F.map.id === 'jiangdong' ? WL.maps.jiangdong : WL.maps.world; if (F.map.id !== big.id && big) views.push(big); if (F.map.id === 'jiangdong') views.push(WL.maps.world); if (F.map.id === 'world' && G.flags.c2_start) views.push(WL.maps.jiangdong);
+    const views = [F.map], big = CH3.includes(F.map.id) ? WL.maps.jingnan : CH2.includes(F.map.id) || F.map.id === 'jiangdong' ? WL.maps.jiangdong : WL.maps.world; if (F.map.id !== big.id && big) views.push(big); if (F.map.id === 'jiangdong') { views.push(WL.maps.world); if (G.flags.c3_start) views.push(WL.maps.jingnan); } if (F.map.id === 'world' && G.flags.c2_start) views.push(WL.maps.jiangdong);
     let vi = 0;
     return new Promise(res => {
       const box = U.el('div', 'panel bigmap');
@@ -186,7 +200,7 @@
         const s = Math.max(4, Math.floor(Math.min(maxW / map.w, maxH / map.h))), dpr = Math.min(2, window.devicePixelRatio || 1);
         cv.width = map.w * s * dpr; cv.height = map.h * s * dpr; cv.style.width = map.w * s + 'px'; cv.style.height = map.h * s + 'px'; g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.imageSmoothingEnabled = false; g.drawImage(base(map, s), 0, 0); marks(g, map, s, 0, 0, performance.now() / 1000, { labels: true });
-        const nm = m => m.id === 'world' ? '荊州全圖' : m.id === 'jiangdong' ? '長江全圖' : m.name;
+        const nm = m => m.id === 'world' ? '荊州全圖' : m.id === 'jiangdong' ? '長江全圖' : m.id === 'jingnan' ? '荊南全圖' : m.name;
         box.querySelector('.bmname').textContent = nm(map);
         box.querySelector('.bmtabs').innerHTML = views.length > 1 ? views.map((m, i) => `<i class="${i === vi ? 'on' : ''}">${nm(m)}</i>`).join('') : '';
         const goal = Q.goal(), side = Q.side();
