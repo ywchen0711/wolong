@@ -1,0 +1,65 @@
+// 瀏覽器測試：node tools/test.mjs [截圖資料夾] [步驟]
+import { createRequire } from 'module';
+const require = createRequire('C:/WulinBricks/package.json');
+const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..');
+const shots = process.argv[2]; const stage = process.argv[3] || 'all';
+if (shots) fs.mkdirSync(shots, { recursive: true });
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const page = await b.newPage(); await page.setViewport({ width: 1280, height: 760 });
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+await page.setRequestInterception(true);
+page.on('request', r => { const u = new URL(r.url()); if (u.host !== 'local.test') return r.abort(); const f = path.join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
+  const ext = path.extname(f); r.respond({ status: fs.existsSync(f) ? 200 : 404, contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' }[ext] || 'application/octet-stream', body: fs.existsSync(f) ? fs.readFileSync(f) : '' }); });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
+const shot = async n => { if (shots) await page.screenshot({ path: path.join(shots, n + '.png') }); };
+const ev = (f, ...a) => page.evaluate(f, ...a);
+page.setDefaultTimeout(0);
+// 第四章劇情全程：從第三章結束的狀態開始（自動戰鬥、自動選答）：node tools/ch4test.mjs [截圖資料夾] [等級]
+await page.goto('http://local.test/index.html?fast&notitle', { waitUntil: 'load' }); await wait(2000);
+const lv = Number(process.argv[3] || 13);
+await ev((lv) => {
+  const G = WL.G; G.reset();
+  ['zhuge', 'liubei', 'guanyu', 'zhangfei', 'zhaoyun'].forEach(id => G.join(id, id === 'zhuge' ? lv + 1 : lv));
+  G.join('shenlie', lv); G.leave('shenlie');
+  for (const k of ['lz_intro', 'lz_visit', 'lz_done', 'xy_meet', 'sl_join', 'bw_trap', 'bowang_done', 'bw_praise', 'xy_fire', 'xiang_seen', 'cb_gan', 'cb_solo', 'cb_found', 'sl_rear', 'sl_dead', 'sl_grief', 'cb_done', 'jx_end']) G.flags[k] = 1;
+  for (const k of ['c2_start', 'c2_hall', 'c2_zhouyu', 'c2_jianggan', 'c2_vow', 'c2_arrows', 'c2_kurou', 'c2_lianhuan', 'c2_ill', 'c2_wind', 'c2_escape', 'c2_fire', 'c2_wulin', 'c2_huarong', 'c2_end']) G.flags[k] = 1;
+  ['maliang', 'huangzhong', 'weiyan'].forEach(id => G.join(id, lv - 1));
+  for (const k of ['c3_start', 'c3_maliang', 'c3_lingling', 'c3_guiyang', 'c3_wuling', 'c3_changsha', 'c3_miasma', 'c3_end']) G.flags[k] = 1;
+  G.chapter = 4; G.items = { salve2: 6, ration: 2, incense: 2, book: 3 }; G.gold = 1500;
+  WL.battle.autoplay = true; WL.ui.autoAdv = true;
+  WL.ui.choose = async (who, text, opts) => 0;
+}, lv);
+await ev(() => WL.field.enter('youjiang', 15, 11, 0));
+await wait(1500);
+const step = async (name, fn, flagName, ms = 400000) => {
+  const t0 = Date.now();
+  await ev((src) => { window._c2err = null; window._c2run = 1; Promise.resolve((0, eval)('(' + src + ')')()).catch(e => window._c2err = String(e.stack || e)).finally(() => window._c2run = 0); }, fn.toString()).catch(e => console.log('ERR in', name, e.message));
+  await wait(800);
+  const t1 = Date.now(); while (Date.now() - t1 < ms) { if (await ev(() => !window._c2run && !WL.field.scripted)) break; await wait(300); }
+  const er = await ev(() => window._c2err); if (er) console.log('ERR in', name, er);
+  const lost = await ev(() => WL.battle.losses || 0); if (lost) console.log('  losses so far:', lost);
+  const okf = flagName ? await ev((f) => !!WL.G.flags[f], flagName) : true;
+  ok(okf, `${name} → ${flagName || ''} (${((Date.now() - t0) / 1000).toFixed(0)}s) map=${await ev(() => WL.G.map)} party=${await ev(() => WL.G.party.map(id => id + ':' + WL.G.mem[id].lvl).join(','))}`);
+};
+await step('提親', () => WL.ch4.hall(), 'c4_start');
+await step('喬國老', () => WL.ch4.sceneQiao(), 'c4_qiao');
+await step('吳國太', () => WL.ch4.sceneWuhou(), 'c4_guotai');
+await step('甘露寺', async () => { await WL.field.enter('ganlu', 25, 7, 0); await WL.ch4.sceneTemple(); }, 'c4_ganlu');
+if (shots) await page.screenshot({ path: path.join(shots, 'c4-ganlu.png') });
+await step('試劍石', () => WL.ch4.sceneStone(), 'c4_stone');
+await step('洞房', async () => { await WL.field.enter('nanxu', 17, 7, 0); await WL.ch4.sceneWuhou(); }, 'c4_wed');
+if (shots) await page.screenshot({ path: path.join(shots, 'c4-nanxu.png') });
+await step('錦囊二', () => WL.ch4.talkZhao(), 'c4_bag2');
+await step('出城', () => WL.ch4.sceneFlee(), 'c4_flee');
+await step('追兵一', () => WL.ch4.sceneChase1(), null);
+await step('錦囊三', () => WL.ch4.sceneChase2(), 'c4_bag3');
+if (shots) await page.screenshot({ path: path.join(shots, 'c4-liulang.png') });
+await step('劉郎浦', () => WL.ch4.scenePier(), 'c4_end');
+ok(await ev(() => WL.G.chapter === 5), 'chapter 5');
+ok(await ev(() => ['zhuge', 'liubei', 'guanyu', 'zhangfei', 'zhaoyun', 'maliang', 'huangzhong', 'weiyan', 'sunshangxiang'].every(id => WL.G.party.includes(id))), 'party: ' + await ev(() => WL.G.party.join()));
+console.log('battles:', JSON.stringify(await ev(() => (WL.battle.log || []).map(l => l.foes + ' ' + l.result + ' r' + l.round))));
+console.log('losses:', await ev(() => WL.battle.losses || 0));
+ok(!errs.length, 'no errors ' + errs.slice(0, 4).join(' | '));
+await b.close();

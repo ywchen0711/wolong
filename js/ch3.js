@@ -223,6 +223,7 @@
     if (f.scripted) return;
     if (!flag('c3_maliang')) return sceneMaliang();
     if (flag('c3_changsha') && !flag('c3_end')) return sceneEnding();
+    if (flag('c3_end') && WL.ch4 && !flag('c4_end')) return WL.ch4.hall();
     await narr(flag('c3_end') ? '中軍帳裡掛起了荊南四郡的地圖。' : '中軍帳。牆上掛著一張荊南的地圖。');
     if (!flag('c3_end')) await say('maliang', !flag('c3_lingling') ? '零陵在西南方，太守劉度。' : !(flag('c3_guiyang') && flag('c3_wuling')) ? '東南的桂陽、西邊的武陵，主公想先取哪一郡？' : '只剩下長沙了。長沙在湘江東岸。');
   }

@@ -52,7 +52,18 @@
     if (!f('c3_wuling')) return { t: '取武陵：荊南西邊、山裡的武陵城。', map: 'wuling', x: 6, y: 15 };
     if (!f('c3_changsha')) return { t: '取長沙：過湘江的橋，往東北的長沙城。', map: 'changsha', x: 40, y: 12 };
     if (!f('c3_end')) return { t: '荊南四郡已平！回油江口的中軍帳。', map: 'youjiang', x: 15, y: 10 };
-    return { t: '第三章完。可以在荊南、長江、荊州各地練功；四郡城中都有商店與客棧。', map: null };
+    // ───── 第四章　甘露寺
+    if (!f('c4_start')) return { t: '第四章：回油江口的中軍帳，東吳派使者來了。', map: 'youjiang', x: 15, y: 10 };
+    if (!f('c4_qiao')) return { t: '錦囊一：拜訪城東的喬國老。', map: 'nanxu', x: 28, y: 11 };
+    if (!f('c4_guotai')) return { t: '進吳侯府（城北）。', map: 'nanxu', x: 17, y: 5 };
+    if (!f('c4_ganlu')) return { t: '出東門，到北固山上的甘露寺相親（可先回館驛找趙雲同行）。', map: 'ganlu', x: 25, y: 6 };
+    if (!f('c4_wed')) return { t: f('c4_stone') ? '回南徐的吳侯府。' : '寺前庭院有一塊大石頭；之後回南徐的吳侯府。', map: f('c4_stone') ? 'nanxu' : 'ganlu', x: f('c4_stone') ? 17 : 16, y: f('c4_stone') ? 5 : 11 };
+    if (!f('c4_bag2')) return { t: '已到年終……回館驛找趙雲。', map: 'nanxu', x: 6, y: 12 };
+    if (!f('c4_flee')) return { t: '從東門出城，逃往江邊！', map: 'nanxu', x: 33, y: 12 };
+    if (!f('c4_bag3')) return { t: '往西逃，追兵在後！', map: 'liulang', x: 24, y: 7 };
+    if (!f('c4_zhouyu')) return { t: '到劉郎浦的江邊。', map: 'liulang', x: 3, y: 7 };
+    if (!f('c4_end')) return { t: '回油江口。', map: 'youjiang', x: 15, y: 10 };
+    return { t: '第四章完。孫尚香加入了隊伍；可以在各地練功、補給。', map: null };
   };
   Q.side = function () {
     if (G.map === 'xinye' && !f('sl_join') && !f('xy_fire')) return { t: '支線：客棧旁有個帶著妹妹的青年，好像有話想說。', map: 'xinye', x: 6, y: 20 };
