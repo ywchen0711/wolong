@@ -191,18 +191,27 @@
     const party = () => units.filter(u => u.side === 'p'), foes = () => units.filter(u => u.side === 'e');
     const alive = arr => arr.filter(u => u.troops > 0);
     let round = 0, result = null;
+    // 自動：選一次之後每回合都自動，按任意鍵或點一下畫面就交回手動
+    let autoOn = !!B.autoOn;
+    const autoTag = U.el('div', 'autotag', '⚔ 自動作戰中（按任意鍵切回手動）');
+    const adv0 = U.autoAdv;
+    const autoOff = e => { if (e && e.isTrusted === false) return; if (autoOn) { autoOn = false; B.autoOn = false; autoTag.remove(); U.autoAdv = adv0; } };
+    const autoClean = () => { window.removeEventListener('keydown', autoOff); window.removeEventListener('pointerdown', autoOff); autoTag.remove(); U.autoAdv = adv0; };
+    window.addEventListener('keydown', autoOff); window.addEventListener('pointerdown', autoOff);
     while (!result) {
       round++;
       if (WL.tales) WL.tales.inBattle(round, pIds);
       // ── 下令 ──
       const acts = [];
-      let cmd = B.autoplay ? 3 : await U.list([{ label: '作戰', sub: '逐一對武將下令' }, { label: '總攻', sub: '全員攻擊最弱的敵人' }, { label: '撤退', sub: opt.story ? '劇情戰不能撤退' : '嘗試脫離戰場', disabled: !!opt.story }, { label: '自動', sub: '交給軍師的副官代為指揮（會使用策略與道具）' }], { cls: 'bcmd', info: 1, noCancel: true });
+      if (autoOn && !autoTag.isConnected) document.getElementById('ui').appendChild(autoTag);
+      let cmd = B.autoplay || autoOn ? 3 : await U.list([{ label: '作戰', sub: '逐一對武將下令' }, { label: '總攻', sub: '全員攻擊最弱的敵人' }, { label: '撤退', sub: opt.story ? '劇情戰不能撤退' : '嘗試脫離戰場', disabled: !!opt.story }, { label: '自動', sub: '交給軍師的副官代為指揮（會使用策略與道具），之後每回合都自動，直到按任意鍵' }], { cls: 'bcmd', info: 1, noCancel: true });
+      if (cmd === 3 && !B.autoplay && !autoOn) { autoOn = true; U.autoAdv = true; document.getElementById('ui').appendChild(autoTag); }
       if (cmd === 3) {
         for (const a of autoPlan(alive(party()), alive(foes()), party())) acts.push(a);
       } else if (cmd === 2) {
         const pa = alive(party()), fa = alive(foes());
         const ch = .45 + (avg(pa, 'agi') - avg(fa, 'agi')) / 120;
-        if (Math.random() < ch) { await msg('全軍撤退！'); sync(units); fx.dispose(); return 'run'; }
+        if (Math.random() < ch) { await msg('全軍撤退！'); autoClean(); sync(units); fx.dispose(); return 'run'; }
         await msg('撤退失敗！');
       } else if (cmd === 1) {
         for (const u of alive(party())) acts.push({ u, kind: 'atk', t: null });
@@ -262,7 +271,7 @@
         if (a.u.troops <= 0) { if (a.paid) G.tp += a.paid; continue; }
         if (alive(foes()).length === 0 || alive(party()).length === 0) break;
         const r = await doAct(a, units, fx, opt, camGoal);
-        if (r === 'escape') { sync(units); fx.dispose(); return 'run'; }
+        if (r === 'escape') { autoClean(); sync(units); fx.dispose(); return 'run'; }
       }
       for (const u of units) if (u.troops <= 0 && u.alive !== false) downPose(u);
       // 回合結束：狀態遞減
@@ -272,6 +281,7 @@
       else if (!alive(party()).length) result = 'lose';
       else if (opt.survive && round >= opt.survive) result = 'win';   // 撐過幾回合就算贏（草船借箭）
     }
+    autoClean();
     B.lastLost = units.filter(u => u.side === 'p').reduce((s, u) => s + Math.max(0, (u.startT || 0) - u.troops), 0);
     sync(units);
     B.log = B.log || []; B.log.push({ foes: enemyIds.join(','), result, round, party: units.filter(u => u.side === 'p').map(u => u.id + ':' + Math.round(u.troops) + '/' + u.maxT).join(' ') });
